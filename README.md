@@ -1,4 +1,4 @@
-# Gym Coach
+# Kintore
 
 An AI gym coach for beginners and regulars who want to try new exercises or train new muscle groups. Built for the Sarvam Year-End Hackathon, Hit the Gym track.
 
@@ -36,6 +36,8 @@ python hello_sarvam.py
 - A set-by-set workout that loads a plate for each finished exercise; eight plates is a new level
 
 ## Connecting the backend
+
+Read [PROJECT.md](PROJECT.md) first. It has the API contract, who owns what and the rules for coding agents.
 
 The frontend does not call Sarvam yet. Exercises come from a fixed list in `frontend/plan.js`.
 

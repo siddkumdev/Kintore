@@ -10,9 +10,9 @@ const state = {
   plates: 0,
   trained: {},
   days: [],
-  ...JSON.parse(localStorage.getItem("gym-coach") ?? "{}"),
+  ...JSON.parse(localStorage.getItem("kintore") ?? "{}"),
 };
-const save = () => localStorage.setItem("gym-coach", JSON.stringify(state));
+const save = () => localStorage.setItem("kintore", JSON.stringify(state));
 
 let view = "front";
 let muscle = "chest";
