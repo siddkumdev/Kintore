@@ -9,7 +9,7 @@ const s=new Stage(document.getElementById("c"),{body:"#3a433b",muscle:"#77847a",
 await s.load(q.get("sex")||"male");
 const ids=q.get("ids")?.split(","), list=ids?LIST.filter(x=>ids.includes(x.id)):LIST.slice(+q.get("from")||0,+q.get("to")||99);
 if(q.get("home")){for(const y of [0,40,90,180]){s.setExercise(null);s.goal.yaw=y;s.goal.dist=+q.get("dist")||4.6;s.light(Object.fromEntries(q.get("home").split(",").map(g=>[g,1])));for(let i=0;i<60;i++)s.frame(.1);shot("home "+y)}}
-else for(const x of list){s.setExercise(x);for(const t of (q.get("t")||"0,0.24,0.48").split(",")){s.clock=+t;for(let i=0;i<60;i++)s.frame(.1);shot(x.id+" "+t)}}
+else for(const x of list){s.setExercise(x);for(const t of (q.get("t")||"0,0.24,0.48").split(",")){s.clock=+t;for(const y of (q.get("yaw")||"").split(",")){if(y)s.goal.yaw=+y;if(q.get("dist"))s.goal.dist=+q.get("dist");if(q.get("up"))s.goal.look=[0,+q.get("up"),0];for(let i=0;i<60;i++)s.frame(.1);shot(`${x.id} ${t} ${y}`)}}}
 function shot(n){s.renderer.render(s.scene,s.camera);const f=document.createElement("figure");f.innerHTML=`<img src="${s.canvas.toDataURL("image/jpeg",.85)}"><figcaption>${n}</figcaption>`;document.getElementById("g").append(f)}
 document.title="done";
 </script>

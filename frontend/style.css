@@ -87,7 +87,7 @@ em { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--n
 .pips { display: flex; gap: 4px; }
 .pips i { width: 10px; height: 18px; border-radius: 3px; background: var(--line); }
 .pips i.on { background: var(--neon); }
-.up, #nudge { color: var(--neon); font-weight: 600; }
+.up, .cue strong { color: var(--neon); font-weight: 600; }
 #tag small { display: block; font: 500 14px Barlow, "Noto Sans", sans-serif; }
 .count { display: flex; align-items: baseline; gap: 8px; }
 .count b { min-width: 1.1em; color: var(--neon); font-size: 64px; font-variant-numeric: tabular-nums; line-height: 0.9; }
@@ -96,6 +96,7 @@ em { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--n
 .did span { flex: 1; }
 .did b { min-width: 72px; text-align: center; }
 .did button { width: 48px; min-height: 44px; padding: 0; font-size: 22px; }
+.cue.strict strong { color: var(--hot); }
 .cue { min-height: 2.8em; margin: 8px 0 12px; }
 .big { margin-bottom: 10px; }
 [data-screen=done] #panel p { margin-bottom: 10px; }

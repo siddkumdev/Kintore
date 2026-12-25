@@ -24,7 +24,6 @@ Agreed, but not built:
 
 These are still open, so ask before building them:
 
-- The coach's personality.
 - More game features beyond the ones in "Current state".
 
 The quiz asks about training experience and does **not** ask about ethnicity. It does not change which exercises suit someone.
@@ -63,6 +62,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 ## Current state
 
 - **Works:** onboarding (language, then four questions that the 3D body acts out, then a first move to learn), 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
+- **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`. For Bulbul, pick a warm, energetic speaker.
 - **Works without Sarvam for now:** the voice coach uses the phone's own voice, which may not speak every language.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
 - **Scan a machine:** works on this computer through `server.py`. Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
@@ -77,6 +77,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `design/figure/build.py` | Blender script that sculpts, rigs and exports `frontend/models/` |
 | `frontend/rig.js` | Turns a pose into bone positions and measures each muscle's length |
 | `frontend/exercises.js` | All exercises: muscles, tips, key poses and equipment |
+| `frontend/coach.js` | What the coach says and when |
 | `frontend/props.js` | Gym equipment |
 | `frontend/stage.js` | Drawing, colours and camera |
 | `frontend/morph.js` | Turns the photo into the 3D machine |
@@ -84,6 +85,8 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `design/sheet.html` | Shows any exercise at any moment, to check poses by eye |
 
 - **To add an exercise,** copy a similar line in `exercises.js`, then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
+- **Shoulder muscles** (chest, lats, shoulders) hang on guides strung between the trunk and the arm, so they pull tight when the arm goes up. Settings are in `SHOULDER` in `build.py`.
+- **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about 25 seconds. `rig.test.js` checks the result.
 - **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
 
 ## Contract between frontend and backend

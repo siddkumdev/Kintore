@@ -4,8 +4,7 @@ import { Rig, mix, pose } from "./rig.js";
 import { buildProps } from "./props.js";
 
 const VERT = /* glsl */ `
-uniform mat4 bones[31];
-uniform sampler2D parts;
+uniform sampler2D bones, parts;
 uniform vec3 lo, size;
 in float part;
 in vec4 joint, weight;
@@ -15,17 +14,27 @@ out vec2 vFibre;
 flat out vec4 vState;
 flat out float vPart;
 out float vHigh;
+vec3 spin(vec4 q, vec3 p) { return p + 2. * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
 void main() {
-  mat4 m = bones[int(joint.x)] * weight.x + bones[int(joint.y)] * weight.y + bones[int(joint.z)] * weight.z + bones[int(joint.w)] * weight.w;
+  // Dual quaternions: skin between two bones swings along an arc. Averaging matrices would cut the corner and crush the shoulder.
+  vec4 r = vec4(0.), d = vec4(0.);
+  for (int i = 0; i < 4; i++) {
+    r += texelFetch(bones, ivec2(int(joint[i]), 0), 0) * weight[i];
+    d += texelFetch(bones, ivec2(int(joint[i]), 1), 0) * weight[i];
+  }
+  float len = length(r);
+  r /= len;
+  d /= len;
+  vec3 move = 2. * (r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz));
   vState = texelFetch(parts, ivec2(int(part), 0), 0);
   vPart = part;
   vFibre = fibre;
   // A shortened muscle gets thicker in the middle, a stretched one gets thinner
   vec3 p = lo + position * size + normal * sin(3.14159 * clamp(fibre.y, 0., 1.)) * vState.z;
-  vec4 world = modelMatrix * (m * vec4(p, 1.)), view = viewMatrix * world;
+  vec4 world = modelMatrix * vec4(spin(r, p) + move, 1.), view = viewMatrix * world;
   vHigh = world.y;
   vView = view.xyz;
-  vNormal = mat3(viewMatrix) * mat3(modelMatrix) * mat3(m) * normal;
+  vNormal = mat3(viewMatrix) * mat3(modelMatrix) * spin(r, normal);
   gl_Position = projectionMatrix * view;
 }`;
 
@@ -94,6 +103,8 @@ void main() { color = vec4((vPart + 1.) / 255., vState.w >= 0. ? 1. : 0., 0., 1.
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); };
 const ease = (x) => (1 - Math.cos(Math.PI * x)) / 2;
 
+const skinOf = (rig) => new THREE.DataTexture(rig.skin, rig.count, 2, THREE.RGBAFormat, THREE.FloatType);
+
 export class Stage {
   constructor(canvas, colors) {
     this.canvas = canvas;
@@ -108,7 +119,7 @@ export class Stage {
     this.view = { yaw: 20, tilt: 6, dist: 4.6, look: [0, 0.92, 0] };
     this.goal = { ...this.view };
     this.uniforms = {
-      bones: { value: [] }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 }, reveal: { value: 99 },
+      bones: { value: null }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 }, reveal: { value: 99 },
       cBody: { value: hex(colors.body) }, cMuscle: { value: hex(colors.muscle) }, cNeon: { value: hex(colors.neon) }, cPeak: { value: hex(colors.peak) },
     };
     this.props = new THREE.Group();
@@ -151,7 +162,7 @@ export class Stage {
     this.state = new Float32Array(info.parts.length * 4);
     this.tex = new THREE.DataTexture(this.state, info.parts.length, 1, THREE.RGBAFormat, THREE.FloatType);
     const u = this.uniforms;
-    u.bones.value = rig.matrices;
+    u.bones.value = skinOf(rig);
     u.parts.value = this.tex;
     u.lo.value.fromArray(info.min);
     u.size.value.fromArray(info.size);
@@ -211,7 +222,7 @@ export class Stage {
       // The first pass only marks the nearest surface, so the ghost's own insides don't shine through
       this.shade = new THREE.Group().add(mesh({ colorWrite: false }, 1), mesh({ depthWrite: false }, 2));
       this.shadeRig = new Rig(this.info);
-      uniforms.bones.value = this.shadeRig.matrices;
+      uniforms.bones.value = skinOf(this.shadeRig);
       this.shadeUniforms = uniforms;
       this.scene.add(this.shade);
     }
@@ -273,13 +284,16 @@ export class Stage {
       const goal = muscle ? this.picked.get(part.group) ?? 0 : -1;
       this.state[o + 3] = muscle ? Math.max(0, this.state[o + 3]) + (goal - Math.max(0, this.state[o + 3])) * Math.min(1, dt * 14) : -1;
     }
-    this.tex.needsUpdate = true;
+    this.tex.needsUpdate = this.uniforms.bones.value.needsUpdate = true;
     this.updateProps?.(r, this.clock);
     if (this.shade) {
       const g = this.shadeUniforms.ghost;
       g.value = ex ? g.value + ((this.haunted ? 1 : 0) - g.value) * Math.min(1, dt * 4) : 0;
       this.shade.visible = g.value > 0.01;
-      if (this.shade.visible) this.shadeRig.solve(this.at((this.clock + 0.95) % 1));
+      if (this.shade.visible) {
+        this.shadeRig.solve(this.at((this.clock + 0.95) % 1));
+        this.shadeUniforms.bones.value.needsUpdate = true;
+      }
     }
     this.aim(dt);
     this.morph?.step(dt);

@@ -1,4 +1,4 @@
-"""Builds the Kintore figure and exports a rigged GLB plus muscle data.
+"""Builds the Kintore figure: a rigged mesh and its muscle data, in the app's own format.
 
 blender --background --python build.py -- male out_dir [preview.png]
 """
@@ -20,7 +20,16 @@ FACES = 64000
 GROOVE = 0.0030
 BLEND = 0.018
 FLIP = np.array([-1.0, 1.0, 1.0])
-
+# Muscles between the trunk and the arm: how much the trunk end follows the shoulder blade, where along the muscle
+# it leaves the trunk, and how sharply it then heads for the arm
+SHOULDER = {
+    "pec_upper": (.35, .25, 1.6), "pec_mid": (.15, .25, 1.6), "pec_lower": (.05, .25, 1.6),
+    "lat_upper": (.20, .30, 1.6), "lat_mid": (.05, .35, 1.6), "lat_lower": (0, .35, 1.6),
+    "teres": (.75, .10, 1.4), "infraspinatus": (.85, .10, 1.4),
+    "delt_front": (1, .05, 1.2), "delt_side": (1, .05, 1.2), "delt_rear": (1, .05, 1.2),
+}
+# Guides sit at these points along each of them. rig.js strings the guides between the muscle's two attachments.
+GUIDES = (.3, .5, .72, .95)
 
 class Part:
     def __init__(self, name, group, kind, pts, out, bones):
@@ -260,7 +269,27 @@ def main():
             a, c = np.array([-.07, .965, -.01]), np.array([.07, .965, -.01])
         segs[b] = (a, c)
     who, _ = nearest(parts, x)
-    Wt = np.zeros((n, len(names)))
+
+    def trunk(p, s, pts):
+        """The bones the trunk end of a shoulder muscle follows, and how much at each point."""
+        blade = SHOULDER[p.name][0]
+        low = np.interp(pts[:, 1], [1.10, 1.25], [1, 0]) if p.group == "lats" else np.zeros(len(pts))
+        return {full("clavicle", s): blade + 0 * low, "spine": (1 - blade) * low, "chest": (1 - blade) * (1 - low)}
+
+    guides, first = [], {}
+    for i, (p, s) in enumerate(parts):
+        if p.name not in SHOULDER:
+            continue
+        first[i] = len(guides)
+        _, leave, power = SHOULDER[p.name]
+        flip = FLIP if s < 0 else np.ones(3)
+        for t in GUIDES:
+            at = lambda arr: np.array([np.interp(t * p.s[-1], p.s, arr[:, k]) for k in range(3)]) * flip
+            go = max((t - leave) / (1 - leave), 0)
+            guides.append({"at": at(p.p).round(5).tolist(), "along": (at(p.tan) * p.s[-1]).round(5).tolist(), "tip": (p.p[-1] * flip).round(5).tolist(),
+                           "pull": round(go ** power, 4), "rise": round(power * go ** (power - 1) / (1 - leave), 4), "arm": bid[full("upperArm", s)],
+                           "trunk": [[bid[b], round(float(w[0]), 4)] for b, w in trunk(p, s, at(p.p)[None]).items() if w[0] > 0]})
+    Wt = np.zeros((n, len(names) + len(guides)))
     for i, (p, s) in enumerate(parts):
         m = np.where(who == i)[0]
         if not len(m):
@@ -269,6 +298,16 @@ def main():
             opts = [full(b, 1), full(b, -1)] if p.kind == "centre" and b not in CENTRE else [full(b, s)]
             for bone in opts:
                 Wt[m, bid[bone]] = 1 / (seg_dist(x[m], *segs[bone]) + .004) ** 5
+        if p.name in SHOULDER:
+            # Between two knots a vertex blends the two guides. Below the first one it stays with the trunk.
+            along = p.eval(x[m] * FLIP if s < 0 else x[m], True)[2]
+            knots = [.1, *GUIDES]
+            hat = [np.interp(along, knots, np.eye(len(knots))[k]) for k in range(len(knots))]
+            Wt[m] = 0
+            for bone, w in trunk(p, s, x[m]).items():
+                Wt[m, bid[bone]] = hat[0] * w
+            for k in range(len(GUIDES)):
+                Wt[m, len(names) + first[i] + k] = hat[k + 1]
     Wt /= Wt.sum(1, keepdims=True)
     e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     e = np.concatenate([e, e[:, ::-1]])
@@ -308,35 +347,7 @@ def main():
     bpy.context.collection.objects.link(fig)
     bpy.data.objects.remove(ob)
 
-    arm = bpy.data.armatures.new("rig")
-    rig = bpy.data.objects.new("rig", arm)
-    bpy.context.collection.objects.link(rig)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.mode_set(mode="EDIT")
-    for b in names:
-        base, _, s = b.partition("_")
-        eb = arm.edit_bones.new(b)
-        eb.head = to_b(side(J[base], s)[None])[0]
-        eb.tail = to_b(side(J[TAIL[base]], s)[None])[0]
-    for b in names:
-        base, _, s = b.partition("_")
-        par = PARENT[base]
-        if par:
-            arm.edit_bones[b].parent = arm.edit_bones[par if par in CENTRE else f"{par}_{s}"]
-    bpy.ops.object.mode_set(mode="OBJECT")
-    for b in names:
-        g = fig.vertex_groups.new(name=b)
-        w = W4[:, bid[b]]
-        for i in np.where(w > .002)[0]:
-            g.add([int(i)], float(w[i]), "REPLACE")
-    fig.parent = rig
-    fig.modifiers.new("rig", "ARMATURE").object = rig
-
     os.makedirs(OUT, exist_ok=True)
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(
-        filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), f"kintore-{SEX}.glb"), export_format="GLB", export_yup=True, export_attributes=True,
-        export_materials="NONE", export_skins=True, export_animations=False, export_normals=True)
 
     # The app's own format: 24 bytes per vertex, no loader needed
     lo, hi = X.min(0), X.max(0)
@@ -365,7 +376,7 @@ def main():
     joints = {b: side(J[b.partition("_")[0]], b.partition("_")[2]).round(5).tolist() for b in names}
     tips = {f"{t}_{s}": side(J[t], s).round(5).tolist() for t in ("fingersTip", "toesTip") for s in "lr"}
     parent = {b: (lambda q: None if q is None else q if q in CENTRE else f"{q}_{b[-1]}")(PARENT[b.partition("_")[0]]) for b in names}
-    json.dump({"verts": len(X), "tris": len(tri), "min": lo.round(5).tolist(), "size": (hi - lo).round(5).tolist(), "bones": names, "parts": data, "joints": joints, "tips": tips, "parent": parent}, open(os.path.join(OUT, f"{SEX}.json"), "w"), separators=(",", ":"))
+    json.dump({"verts": len(X), "tris": len(tri), "min": lo.round(5).tolist(), "size": (hi - lo).round(5).tolist(), "bones": names, "parts": data, "guides": guides, "joints": joints, "tips": tips, "parent": parent}, open(os.path.join(OUT, f"{SEX}.json"), "w"), separators=(",", ":"))
     print("size", os.path.getsize(os.path.join(OUT, f"{SEX}.bin")) // 1024, "KB")
     if PREVIEW:
         preview(fig, own, parts)

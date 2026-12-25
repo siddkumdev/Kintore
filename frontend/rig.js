@@ -1,6 +1,6 @@
 // Turns a pose ("grip here, feet there, back this bent") into bone positions, and measures the muscles.
 // Poses describe the left side; the right mirrors it unless the pose has its own `R`.
-import { Vector3 as V3, Quaternion as Quat, Matrix4 } from "three";
+import { Vector3 as V3, Vector4, Quaternion as Quat, Matrix4 } from "three";
 
 const v = (a) => new V3(a[0], a[1], a[2]);
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
@@ -14,13 +14,18 @@ const frame = (a, b) => new Quat().setFromRotationMatrix(new Matrix4().makeBasis
 const WRAP = {
   vastus_lateralis: { knee: 0.042 }, vastus_medialis: { knee: 0.042 }, rectus_femoris: { knee: 0.042, hip: -0.035 }, sartorius: { knee: -0.02, hip: -0.04 },
   biceps_femoris: { hip: 0.06, knee: -0.035 }, semitendinosus: { hip: 0.06, knee: -0.035 }, semimembranosus: { hip: 0.06, knee: -0.035 },
+  biceps_long: { elbow: -0.035, shoulder: -0.01 }, biceps_short: { elbow: -0.035, shoulder: -0.01 }, brachialis: { elbow: -0.025 }, brachioradialis: { elbow: -0.04 },
   triceps_lateral: { elbow: 0.025 }, triceps_medial: { elbow: 0.025 }, triceps_long: { elbow: 0.025, shoulder: 0.02 },
   gastroc_medial: { ankle: -0.05, knee: -0.015 }, gastroc_lateral: { ankle: -0.05, knee: -0.015 }, soleus_medial: { ankle: -0.05 }, soleus_lateral: { ankle: -0.05 },
   wrist_flexors: { wrist: -0.03 }, flexor_ulnaris: { wrist: -0.03 }, wrist_extensors: { wrist: 0.03 }, extensor_ulnaris: { wrist: 0.03 },
 };
 
-// Chest muscles curve around the ribs, so they are measured by how far the arm points away from their pull
-const PULL = { pec_upper: [-0.5, 0.3, 0.8], pec_mid: [-0.6, -0.1, 0.8], pec_lower: [-0.6, -0.7, 0.5] };
+// Chest, back and shoulder muscles curve around the ribs and the joint, so they are measured by how far the arm points away from their pull
+const PULL = {
+  lat_upper: [0.2, -0.8, -0.6], lat_mid: [0.2, -0.8, -0.6], lat_lower: [0.2, -0.8, -0.6], teres: [0.2, -0.8, -0.6], infraspinatus: [0.7, 0, -0.7],
+  delt_front: [0.2, 0.7, 0.7], delt_side: [0.5, 0.85, 0], delt_rear: [0.7, 0.5, -0.5],
+  pec_upper: [-0.5, 0.3, 0.8], pec_mid: [-0.6, -0.1, 0.8], pec_lower: [-0.6, -0.7, 0.5],
+};
 
 export const STAND = {
   hip: [0, 0.965, 0], pitch: 0, yaw: 0, roll: 0, spine: 0, twist: 0, side: 0, head: 0, shrug: 0, reach: 0, curl: 0.35,
@@ -61,6 +66,11 @@ export class Rig {
     this.at = Object.fromEntries(info.bones.map((b) => [b, new V3()]));
     this.rot = Object.fromEntries(info.bones.map((b) => [b, new Quat()]));
     this.matrices = info.bones.map(() => new Matrix4());
+    // What the shader needs: for every bone and then every guide, its turn, and half-way through the array its offset (dual quaternions)
+    this.turns = info.bones.map(() => new Vector4());
+    this.count = info.bones.length + info.guides.length;
+    this.skin = new Float32Array(this.count * 8);
+    this.guides = info.guides.map((g) => ({ ...g, at: v(g.at), along: v(g.along), dir: v(g.along).normalize(), tip: v(g.tip) }));
     this.index = Object.fromEntries(info.bones.map((b, i) => [b, i]));
     this.grip = { l: { at: new V3(), axis: new V3(), dir: new V3() }, r: { at: new V3(), axis: new V3(), dir: new V3() } };
     this.wrist = { l: 0, r: 0 };
@@ -95,8 +105,37 @@ export class Rig {
     this.info.bones.forEach((b, i) => {
       this.matrices[i].makeRotationFromQuaternion(rot[b]).setPosition(at[b]);
       this.matrices[i].multiply(new Matrix4().makeTranslation(-rest[b].x, -rest[b].y, -rest[b].z));
+      // q and -q are the same turn, so keep each bone on its parent's side or the skin between them takes the long way round
+      const q = this.turns[i].copy(rot[b]), parent = this.turns[this.index[this.info.parent[b]]];
+      if (parent && q.dot(parent) < 0) q.negate();
+      this.place(i, q, rest[b], at[b]);
     });
+    this.guides.forEach((g, i) => this.guide(g, this.info.bones.length + i));
     return this;
+  }
+
+  // Tells the shader that whatever was at `from` when standing is now at `to`, turned by q
+  place(i, q, from, to) {
+    const t = from.clone().applyQuaternion(q).negate().add(to).multiplyScalar(0.5);
+    q.toArray(this.skin, i * 4);
+    this.skin.set([t.x * q.w + t.y * q.z - t.z * q.y, t.y * q.w + t.z * q.x - t.x * q.z, t.z * q.w + t.x * q.y - t.y * q.x, -(t.x * q.x + t.y * q.y + t.z * q.z)], (this.count + i) * 4);
+  }
+
+  // Muscles from the trunk to the arm hang between their two ends, so they pull tight instead of folding when the arm goes up
+  guide(g, i) {
+    const base = new Vector4(0, 0, 0, 0), at = new V3(), tip = new V3(), p = new V3();
+    for (const [bone, w] of g.trunk) {
+      base.addScaledVector(this.turns[bone], w);
+      at.addScaledVector(p.copy(g.at).applyMatrix4(this.matrices[bone]), w);
+      tip.addScaledVector(p.copy(g.tip).applyMatrix4(this.matrices[bone]), w);
+    }
+    base.normalize();
+    const pull = g.tip.clone().applyMatrix4(this.matrices[g.arm]).sub(tip);
+    const heading = g.along.clone().applyQuaternion(base).addScaledVector(pull, g.rise).normalize();
+    const mid = base.multiplyScalar(1 - g.pull).addScaledVector(this.turns[g.arm], g.pull).normalize();
+    const q = new Quat(mid.x, mid.y, mid.z, mid.w);
+    q.premultiply(new Quat().setFromUnitVectors(g.dir.clone().applyQuaternion(q), heading));
+    this.place(i, q, g.at, at.addScaledVector(pull, g.pull));
   }
 
   arm(s, a, p) {

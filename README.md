@@ -34,6 +34,7 @@ node --test
 - Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into particles that rebuild it in 3D, with the figure showing you how to use it.
 - Ready-made routines that put new exercises first, and your own saved workouts.
 - A set-by-set workout with a rep counter, with a voice coach or visual only.
+- A voice coach who is a friendly gym buddy, and gets strict for the last three reps.
 - A rest timer, and a see-through ghost of your last workout that you try to beat by one rep.
 - One new move to learn every day, a streak, levels, a rank for every muscle, and trained muscles that glow for a week.
 - English and 10 Indian languages. Sarvam 105B translated the text.
