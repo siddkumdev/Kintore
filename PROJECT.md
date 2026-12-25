@@ -20,7 +20,6 @@ Agreed, but not built:
 - **Sarvam plan:** the backend picks the exercises. Until then the app picks them itself, new ones first.
 - **Bulbul voice:** the app already talks through every set, with the phone's own voice. It switches to Bulbul when `/api/voice` exists.
 - **Ask about this exercise:** the screen is built and waits for `/api/ask`. Answers cover that exercise only.
-- **Scan a machine (Token Factory):** the user photographs a gym machine. A Token Factory vision model says which one it is, then the photo turns into our own 3D version with the figure using it. Sarvam has no model that turns a photo into 3D, so the 3D machine is one we already built.
 - **Android app:** wrap the web app with Capacitor once the screens settle.
 
 These are still open, so ask before building them:
@@ -35,7 +34,7 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 
 - **A phone app.** Design for a phone held upright. It should never feel like a website, and it must stay uncluttered.
 - The home screen is the body. Drag over it to light up muscles, tap one for its exercises, drag beside it to turn it.
-- Right side: Start workout, Create workout, Profile, Settings.
+- Right side: Start workout, Scan a machine, Create workout, Profile, Settings.
 - **A reason to open it daily:** one new move a day, a streak that also counts learning on rest days, and trained muscles that keep glowing for a week.
 - **Colours:** black `#0b0d0b`, panel `#181c18`, neon `#b4ff2b`, orange `#ff6a2b`, off-white `#f1f5ee`. On a muscle, neon always means stretched and orange always means squeezed.
 - **Languages:** English first, plus the 10 Indian languages Bulbul speaks.
@@ -65,8 +64,9 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 - **Works:** setup questions, 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages. Progress is saved in the browser.
 - **Works without Sarvam for now:** the voice coach uses the phone's own voice, which may not speak every language.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
-- **Not connected:** the app makes no live Sarvam calls. "Ask the coach" shows an error until the backend exists.
-- **Missing:** the backend, machine scan, Android app and a live link.
+- **Scan a machine:** works on this computer through `server.py`. Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
+- **Not connected:** voice, plan and ask. "Ask the coach" shows an error until the backend exists.
+- **Missing:** the rest of the backend, the Android app and a live link.
 
 ## How the 3D figure works
 
@@ -78,6 +78,8 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `frontend/exercises.js` | All exercises: muscles, tips, key poses and equipment |
 | `frontend/props.js` | Gym equipment |
 | `frontend/stage.js` | Drawing, colours and camera |
+| `frontend/morph.js` | Turns the photo into the 3D machine |
+| `frontend/equipment.json` | Machines the scanner knows and the exercises for each |
 | `design/sheet.html` | Shows any exercise at any moment, to check poses by eye |
 
 - **To add an exercise,** copy a similar line in `exercises.js`, then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
@@ -85,7 +87,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Contract between frontend and backend
 
-**This is a proposal.** The three routes below do not exist yet. Change them here if you need something different.
+**This is a proposal.** `/api/scan` works in `server.py`. The other three do not exist yet. Change them here if you need something different.
 
 ### `POST /api/plan`
 
@@ -130,6 +132,14 @@ Response: the audio file, with the right `Content-Type`.
 
 `frontend/voice.js` already calls this at every set and rep, and falls back to the phone's voice if it fails. Use the phone's language codes: `hi-IN`, `ta-IN`, `od-IN` and so on.
 
+### `POST /api/scan`
+
+Request: `{ "image": "data:image/jpeg;base64,..." }`, under 2 MB. The app shrinks the photo first, which also removes its location.
+
+Response: `{ "id": "leg-press" }`, an id from `frontend/equipment.json`, or `null` if it sees none of them.
+
+`server.py` is a small server for our own computers. Move `recognise()`, `read_photo()` and `pick()` into the backend when it exists. Never store the photos, because other people may be in them.
+
 ### `POST /api/ask`
 
 Request: `{ "exercise": "Arnold press", "question": "How do I make this harder?", "level": 1, "language": "en-IN" }`
@@ -164,4 +174,4 @@ Check model names and parameters in the docs or the installed SDK. Do not guess 
 4. **Do not add features that are not in this file.** Accounts, social feeds, calorie tracking and a mobile app are out of scope.
 5. **Keep exercise advice safe.** Beginners get beginner exercises. No medical advice, and no claims about treating injuries.
 6. **Pull before you start, and never force-push `main`.**
-7. **Before each commit,** run `node --test` in `frontend/` and check `git status` for files that should not be there.
+7. **Before each commit,** run `node --test` in `frontend/` and `python -m unittest test_server` in the project folder, and check `git status` for files that should not be there.

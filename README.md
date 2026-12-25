@@ -4,34 +4,33 @@ An AI gym coach for beginners and regulars who want to try new exercises or trai
 
 <img src="docs/main-screen.png" alt="Main screen: a 3D body with trained muscles glowing green, workout buttons and today's new move" width="300">
 
-## Run the frontend
+## Run it
 
-It is plain HTML, CSS and JavaScript, so there is nothing to install or build.
+You need Python 3.10 or newer and a [Sarvam](https://docs.sarvam.ai) API key.
 
-```
-python -m http.server 5173 --bind 127.0.0.1 --directory frontend
-```
-
-Open http://127.0.0.1:5173. To run the tests, use Node 22 or newer:
-
-```
-cd frontend
-node --test
-```
-
-## Test the Sarvam key
-
-Put `SARVAM_API_KEY=...` in a `.env` file in this folder, then:
+1. Put `SARVAM_API_KEY=...` in a file called `.env` in this folder.
+2. Run:
 
 ```
 pip install sarvamai
-python hello_sarvam.py
+python server.py
+```
+
+3. Open http://127.0.0.1:5173.
+
+To run the tests, use Node 22 or newer:
+
+```
+python -m unittest test_server
+cd frontend
+node --test
 ```
 
 ## What works
 
 - A 3D male or female muscle figure. Drag over it to light up muscles, tap one to see its exercises.
 - 88 exercises, each acted out by the figure. Working muscles glow green while stretched and orange while squeezed.
+- Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into particles that rebuild it in 3D, with the figure showing you how to use it.
 - Ready-made routines that put new exercises first, and your own saved workouts.
 - A set-by-set workout with a rep counter, with a voice coach or visual only.
 - One new move to learn every day, a streak, levels, and trained muscles that glow for a week.
@@ -39,7 +38,7 @@ python hello_sarvam.py
 
 ## What doesn't work yet
 
-The app makes no live Sarvam calls, because the backend doesn't exist yet. Until then the voice coach uses your phone's own voice, and "Ask the coach" says it can't answer.
+Bulbul's voice and "Ask the coach" need the backend, which isn't built yet. Until then the voice coach uses your phone's own voice, and "Ask the coach" says it can't answer.
 
 ## Working on it
 

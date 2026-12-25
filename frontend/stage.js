@@ -14,6 +14,7 @@ out vec3 vView, vNormal;
 out vec2 vFibre;
 flat out vec4 vState;
 flat out float vPart;
+out float vHigh;
 void main() {
   mat4 m = bones[int(joint.x)] * weight.x + bones[int(joint.y)] * weight.y + bones[int(joint.z)] * weight.z + bones[int(joint.w)] * weight.w;
   vState = texelFetch(parts, ivec2(int(part), 0), 0);
@@ -21,7 +22,8 @@ void main() {
   vFibre = fibre;
   // A shortened muscle gets thicker in the middle, a stretched one gets thinner
   vec3 p = lo + position * size + normal * sin(3.14159 * clamp(fibre.y, 0., 1.)) * vState.z;
-  vec4 view = viewMatrix * modelMatrix * (m * vec4(p, 1.));
+  vec4 world = modelMatrix * (m * vec4(p, 1.)), view = viewMatrix * world;
+  vHigh = world.y;
   vView = view.xyz;
   vNormal = mat3(viewMatrix) * mat3(modelMatrix) * mat3(m) * normal;
   gl_Position = projectionMatrix * view;
@@ -30,7 +32,8 @@ void main() {
 const FRAG = /* glsl */ `
 precision highp float;
 uniform vec3 cBody, cMuscle, cNeon, cPeak;
-uniform float time, bodyParts;
+uniform float time, reveal;
+in float vHigh;
 in vec3 vView, vNormal;
 in vec2 vFibre;
 flat in vec4 vState;
@@ -38,6 +41,7 @@ flat in float vPart;
 out vec4 color;
 float strands(vec2 f) { return sin(f.x * 1350. + sin(f.y * 9. + vPart) * 1.2) * .6 + sin(f.x * 3100. + f.y * 5.) * .4; }
 void main() {
+  if (vHigh > reveal) discard;
   bool muscle = vState.w >= 0.;
   vec3 n = normalize(vNormal), v = normalize(-vView);
   float glow = muscle ? vState.x : 0., tight = vState.y, pick = max(vState.w, 0.);
@@ -64,6 +68,7 @@ void main() {
   // Light runs along the fibres while a muscle pulls
   float run = smoothstep(.86, 1., sin(along * 15. - time * 5.)) * glow * tight * (1. - tendon);
   c += mix(cPeak, vec3(1.), .45) * run * .30;
+  c += cNeon * smoothstep(.07, 0., reveal - vHigh);
   color = vec4(c, 1.);
 }`;
 
@@ -91,7 +96,7 @@ export class Stage {
     this.view = { yaw: 20, tilt: 6, dist: 4.6, look: [0, 0.92, 0] };
     this.goal = { ...this.view };
     this.uniforms = {
-      bones: { value: [] }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 },
+      bones: { value: [] }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 }, reveal: { value: 99 },
       cBody: { value: hex(colors.body) }, cMuscle: { value: hex(colors.muscle) }, cNeon: { value: hex(colors.neon) }, cPeak: { value: hex(colors.peak) },
     };
     this.props = new THREE.Group();
@@ -149,6 +154,7 @@ export class Stage {
 
   // Null shows the figure standing, for the home screen
   setExercise(ex) {
+    this.morph?.stop();
     this.exercise = ex ?? null;
     this.clock = 0;
     this.props.clear();
@@ -228,7 +234,16 @@ export class Stage {
     this.tex.needsUpdate = true;
     this.updateProps?.(r, this.clock);
     this.aim(dt);
+    this.morph?.step(dt);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Jump to the exercise's start pose and final camera angle, without easing
+  settle() {
+    this.playing = false;
+    this.clock = 0;
+    this.aim(9);
+    this.frame(0);
   }
 
   aim(dt) {

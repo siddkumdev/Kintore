@@ -39,6 +39,12 @@ export function routineFor(profile, areas, done) {
   return out.map((x) => x.id);
 }
 
+// What to show on a machine: moves at the user's level, or the harder ones if there is nothing else
+export function movesOn(machine, { level }) {
+  const all = machine.exercises.map((id) => BY_ID[id]), fit = all.filter((x) => x.level <= level);
+  return { moves: fit.length ? fit : all, hard: !fit.length };
+}
+
 // One exercise a day to learn, the same all day. Null once the user knows everything at their level.
 export function moveOfTheDay({ level }, learned, day) {
   const all = LIST.filter((x) => x.level <= level);

@@ -57,6 +57,7 @@ export function buildProps(group, ex, rig) {
   const mid = () => rig.grip.l.at.clone().add(rig.grip.r.at).multiplyScalar(0.5);
   const span = () => rig.grip.l.at.clone().sub(rig.grip.r.at).normalize();
   const floor = put(new THREE.Mesh(new THREE.CircleGeometry(1.15, 64), FLOOR));
+  floor.userData.floor = true;
   floor.rotation.x = -Math.PI / 2;
   const post = (x, y, z, r = 0.025) => { const p = put(tube(r, y, FRAME)); p.position.set(x, y / 2, z); return p; };
 

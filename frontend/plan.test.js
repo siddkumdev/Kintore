@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LIST, AREAS, ROUTINES, areaOf, planFor, routineFor, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, AREAS, ROUTINES, areaOf, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
 
 const LEVELS = [0, 1, 2];
 
@@ -44,6 +44,16 @@ test("every exercise names muscles that exist on both figures", () => {
       for (const m of Object.keys(x.works)) assert.ok(known.has(m), `${x.id}: ${m}`);
     }
   }
+});
+
+test("every machine we can show has real exercises, and beginners get theirs first", () => {
+  const machines = JSON.parse(readFileSync(new URL("equipment.json", import.meta.url)));
+  assert.equal(new Set(machines.map((m) => m.id)).size, machines.length);
+  for (const m of machines) for (const id of m.exercises) assert.ok(LIST.some((x) => x.id === id), `${m.id}: ${id}`);
+  const find = (id) => machines.find((m) => m.id === id);
+  assert.ok(movesOn(find("squat-rack"), { level: 0 }).hard);
+  const flat = movesOn(find("flat-bench"), { level: 0 });
+  assert.ok(!flat.hard && flat.moves.every((x) => x.level === 0));
 });
 
 test("a full bar moves you up a level", () => {

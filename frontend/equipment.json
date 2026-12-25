@@ -1,0 +1,265 @@
+[
+ {
+  "id": "leg-press",
+  "name": "Leg press machine",
+  "looks": "the user sits or lies back with their legs up and pushes a big foot plate away; the plate rides on rails or is fixed facing the seat",
+  "exercises": [
+   "leg-press"
+  ]
+ },
+ {
+  "id": "hack-squat",
+  "name": "Hack squat machine",
+  "looks": "the user stands on a foot plate near the floor, leaning on a tall sloped back pad with two shoulder pads",
+  "exercises": [
+   "hack-squat"
+  ]
+ },
+ {
+  "id": "leg-extension",
+  "name": "Leg extension machine",
+  "looks": "seat with a padded roller in front of the shins",
+  "exercises": [
+   "leg-extension"
+  ]
+ },
+ {
+  "id": "leg-curl",
+  "name": "Leg curl machine",
+  "looks": "padded roller behind the ankles, lying face down or seated",
+  "exercises": [
+   "leg-curl"
+  ]
+ },
+ {
+  "id": "seated-calf-raise",
+  "name": "Seated calf raise machine",
+  "looks": "low seat with pads that rest on top of the thighs and a small foot bar",
+  "exercises": [
+   "seated-calf-raise"
+  ]
+ },
+ {
+  "id": "hip-machine",
+  "name": "Hip abduction and adduction machine",
+  "looks": "seat with two pads that swing open and closed at the knees",
+  "exercises": [
+   "hip-abduction",
+   "hip-adduction"
+  ]
+ },
+ {
+  "id": "chest-press",
+  "name": "Chest press machine",
+  "looks": "upright seat with two handles pushed forwards from the chest",
+  "exercises": [
+   "chest-press"
+  ]
+ },
+ {
+  "id": "pec-deck",
+  "name": "Pec deck machine",
+  "looks": "upright seat with two arms or pads that swing together in front of the chest",
+  "exercises": [
+   "pec-deck"
+  ]
+ },
+ {
+  "id": "lat-pulldown",
+  "name": "Lat pulldown machine",
+  "looks": "seat with thigh pads under a bar or handles that are pulled down from overhead",
+  "exercises": [
+   "lat-pulldown"
+  ]
+ },
+ {
+  "id": "seated-row",
+  "name": "Seated cable row machine",
+  "looks": "the user sits upright with feet braced and pulls a low cable handle to their belly; long bench and foot plates",
+  "exercises": [
+   "seated-row"
+  ]
+ },
+ {
+  "id": "cable-station",
+  "name": "Cable machine",
+  "looks": "tall columns or arms with pulleys and clip-on handles, for many standing exercises",
+  "exercises": [
+   "cable-pushdown",
+   "rope-pushdown",
+   "face-pull",
+   "glute-kickback",
+   "cable-crossover",
+   "straight-arm-pulldown",
+   "cable-crunch"
+  ]
+ },
+ {
+  "id": "pull-up-bar",
+  "name": "Pull-up bar",
+  "looks": "high horizontal bar to hang from",
+  "exercises": [
+   "hanging-leg-raise",
+   "pull-up",
+   "chin-up"
+  ]
+ },
+ {
+  "id": "dip-bars",
+  "name": "Dip bars",
+  "looks": "two parallel bars at waist height",
+  "exercises": [
+   "dip"
+  ]
+ },
+ {
+  "id": "low-bar",
+  "name": "Low bar",
+  "looks": "horizontal bar fixed at about waist height",
+  "exercises": [
+   "inverted-row"
+  ]
+ },
+ {
+  "id": "bench-press",
+  "name": "Bench press station",
+  "looks": "flat bench under a barbell held by two uprights",
+  "exercises": [
+   "bench-press",
+   "close-grip-bench"
+  ]
+ },
+ {
+  "id": "incline-bench",
+  "name": "Incline bench",
+  "looks": "bench with its back pad set at an angle",
+  "exercises": [
+   "incline-dumbbell",
+   "incline-curl",
+   "incline-bench"
+  ]
+ },
+ {
+  "id": "flat-bench",
+  "name": "Flat bench",
+  "looks": "plain flat bench without a rack",
+  "exercises": [
+   "dumbbell-bench",
+   "dumbbell-row",
+   "bench-dip",
+   "incline-push-up",
+   "dumbbell-fly",
+   "pullover"
+  ]
+ },
+ {
+  "id": "preacher-bench",
+  "name": "Preacher curl bench",
+  "looks": "seat with a sloped arm pad in front of it",
+  "exercises": [
+   "preacher-curl"
+  ]
+ },
+ {
+  "id": "back-extension",
+  "name": "Back extension bench",
+  "looks": "angled hip pad with ankle rollers and a foot plate",
+  "exercises": [
+   "back-extension"
+  ]
+ },
+ {
+  "id": "squat-rack",
+  "name": "Squat rack",
+  "looks": "tall frame with hooks that hold a barbell at shoulder height",
+  "exercises": [
+   "back-squat",
+   "overhead-press",
+   "front-squat",
+   "good-morning"
+  ]
+ },
+ {
+  "id": "barbell",
+  "name": "Barbell",
+  "looks": "long bar with weight plates, loose or on the floor",
+  "exercises": [
+   "romanian-deadlift",
+   "barbell-curl",
+   "deadlift",
+   "barbell-row",
+   "upright-row",
+   "hip-thrust",
+   "sumo-deadlift"
+  ]
+ },
+ {
+  "id": "dumbbells",
+  "name": "Dumbbells",
+  "looks": "short hand weights, alone or on a rack",
+  "exercises": [
+   "goblet-squat",
+   "dumbbell-curl",
+   "lateral-raise",
+   "dumbbell-rdl",
+   "dumbbell-shoulder-press",
+   "hammer-curl",
+   "shrug",
+   "farmers-carry"
+  ]
+ },
+ {
+  "id": "kettlebell",
+  "name": "Kettlebell",
+  "looks": "round weight with a thick handle on top",
+  "exercises": [
+   "kettlebell-swing"
+  ]
+ },
+ {
+  "id": "plyo-box",
+  "name": "Step or plyo box",
+  "looks": "sturdy box or raised step to stand on",
+  "exercises": [
+   "step-up"
+  ]
+ },
+ {
+  "id": "ab-wheel",
+  "name": "Ab wheel",
+  "looks": "small wheel with a handle on each side",
+  "exercises": [
+   "ab-wheel"
+  ]
+ },
+ {
+  "id": "smith-machine",
+  "name": "Smith machine",
+  "looks": "barbell that only slides up and down on fixed vertical rails",
+  "exercises": []
+ },
+ {
+  "id": "treadmill",
+  "name": "Treadmill",
+  "looks": "moving belt to walk or run on",
+  "exercises": []
+ },
+ {
+  "id": "exercise-bike",
+  "name": "Exercise bike",
+  "looks": "pedals, saddle and handlebar",
+  "exercises": []
+ },
+ {
+  "id": "elliptical",
+  "name": "Elliptical trainer",
+  "looks": "two long foot pedals with moving handles",
+  "exercises": []
+ },
+ {
+  "id": "rowing-machine",
+  "name": "Rowing machine",
+  "looks": "the whole seat slides along a rail, with a pull handle and a flywheel or fan",
+  "exercises": []
+ }
+]

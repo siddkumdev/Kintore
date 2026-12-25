@@ -1,7 +1,8 @@
-import { LIST, BY_ID, AREAS, ROUTINES, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, forArea, routineFor, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, AREAS, ROUTINES, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
 import { LANGUAGES, setLanguage, t } from "./lang.js";
 import { speak, hush } from "./voice.js";
 import { Stage } from "./stage.js";
+import { morph } from "./morph.js";
 
 const $ = (q) => document.querySelector(q);
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -25,17 +26,23 @@ const ICONS = {
   play: '<path d="M8 5v14l11-7z"/>', plus: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/>', back: '<path d="M15 5l1.5 1.5L11 12l5.5 5.5L15 19l-7-7z"/>',
   user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/>',
   gear: '<path d="M4 6h9v2H4zm13 0h3v2h-3zM4 16h3v2H4zm7 0h9v2h-9zM14 4h2v6h-2zM8 14h2v6H8z"/>',
+  camera: '<path d="M9 4l-1.5 2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z"/>',
   turn: '<path d="M12 5V2L7 6l5 4V7a5 5 0 11-5 5H5a7 7 0 107-7z"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-const stage = new Stage($("canvas"), { body: "#39423a", muscle: "#6c786f", neon: "#b4ff2b", peak: "#ff6a2b" });
+const stage = new Stage($("#view"), { body: "#39423a", muscle: "#6c786f", neon: "#b4ff2b", peak: "#ff6a2b" });
 if (location.hash === "#debug") window.stage = stage;
 
 const go = (path) => { location.hash = `#/${path}`; };
 const link = (path, body, cls = "") => `<a href="#/${path}" class="${cls}">${body}</a>`;
 const row = (x, extra = "") => html`<b>${t(x.name)}${isNew(x.id) ? `<em>${t("New")}</em>` : ""}</b><small>${t(x.gear)}${extra}</small>`;
 const amount = (x) => { const d = dose(x, me().goal); return `${d.sets} × ${d.secs ? t("{n} sec", { n: d.secs }) : t("{n} reps", { n: d.reps })}`; };
+
+function learn(id) {
+  if (isNew(id)) { state.learned[id] = 0; state.learnedOn = today(); markToday(); save(); }
+  go("");
+}
 
 // Any training or learning today keeps the streak
 function markToday() { state.days = [...new Set([...state.days, today()])]; }
@@ -55,14 +62,14 @@ const bar = () => {
 const heading = (title, back = "") => html`${link(back, `${icon("back")}<span class="sr">${t("Go back")}</span>`, "round")}<h1>${title}</h1>`;
 
 // Each screen fills the header and panel. `figure: false` hides the 3D body.
-let routine = { name: "", ids: [] }, run = null, draft = { name: "", ids: [] };
+let routine = { name: "", ids: [] }, run = null, machines, photo = null, draft = { name: "", ids: [] };
 
 const SCREENS = {
   home() {
     const move = moveOfTheDay(me(), state.learned, today()), done = state.learnedOn === today(), n = streak(state.days);
     figure(null, { yaw: 14, tilt: 4, dist: 3.35, look: [0, 0.93, 0] });
     stage.light(litMuscles());
-    $("#rail").innerHTML = link("start", `${icon("play")}${t("Start workout")}`, "main") + link("create", `${icon("plus")}${t("Create workout")}`) + link("profile", `${icon("user")}${t("Profile")}`) + link("settings", `${icon("gear")}${t("Settings")}`);
+    $("#rail").innerHTML = link("start", `${icon("play")}${t("Start workout")}`, "main") + link("scan", `${icon("camera")}${t("Scan a machine")}`) + link("create", `${icon("plus")}${t("Create workout")}`) + link("profile", `${icon("user")}${t("Profile")}`) + link("settings", `${icon("gear")}${t("Settings")}`);
     return {
       top: html`<div class="level">${bar()}</div><div class="streak">${n ? `<b>${n}</b> ${t(n === 1 ? "day streak" : "days in a row")}` : t("Start a streak today")}</div>`,
       panel: html`
@@ -90,7 +97,52 @@ const SCREENS = {
       top: heading(t(x.name), `muscle/${areaOf(x.group)}`),
       panel: html`<ol class="cues">${x.cues.map((c) => `<li>${t(c)}</li>`).join("")}</ol>
         <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button data-do="learned" class="main">${t(isNew(id) ? "Got it" : "Done")}</button></div>`,
-      do: { ask: () => ask(x), learned: () => { if (isNew(id)) { state.learned[id] = 0; state.learnedOn = today(); markToday(); save(); } go(""); } },
+      do: { ask: () => ask(x), learned: () => learn(id) },
+    };
+  },
+
+  // scan: take a photo. scan/list: pick by name. scan/<id>: the machine, built out of the photo if there is one
+  async scan(id) {
+    machines ??= await fetch("equipment.json").then((r) => r.json());
+    const files = (main) => html`<label class="button file ${main ? "main" : ""}">${t("Take a photo")}<input type="file" accept="image/*" capture="environment" data-photo></label><label class="button file">${t("Choose a photo")}<input type="file" accept="image/*" data-photo></label>`;
+    if (id === "list") return {
+      figure: false, top: heading(t("Pick your machine"), "scan"),
+      panel: html`<ul class="list">${machines.filter((m) => m.exercises.length).map((m) => `<li>${link(`scan/${m.id}`, `<b>${t(m.name)}</b>`)}</li>`).join("")}</ul>`,
+    };
+    const m = machines.find((x) => x.id === id && x.exercises.length);
+    if (!m) {
+      photo = null;
+      figure(null, { yaw: 14, tilt: 4, dist: 4.5, look: [0, 0.93, 0] });
+      return {
+        top: heading(t("Scan a machine")),
+        panel: html`<p class="note" role="status">${t("Take a photo of one machine and see how to use it.")}</p><div class="pair">${files(true)}</div>${link("scan/list", t("Pick it by name"), "plain")}`,
+        change: (e) => e.target.matches("[data-photo]") && e.target.files[0] && scan(e.target.files[0]),
+      };
+    }
+    const { moves, hard } = movesOn(m, me());
+    let x = moves[0];
+    const body = () => html`${moves.length > 1 ? `<div class="moves">${moves.map((y) => `<button data-do="${y.id}" aria-pressed="${y === x}">${t(y.name)}</button>`).join("")}</div>` : ""}
+      ${hard ? `<p class="note">${t("This one is for people with more training. Go very light and ask a trainer to watch.")}</p>` : ""}
+      <ol class="cues">${x.cues.map((c) => `<li>${t(c)}</li>`).join("")}</ol>
+      <div class="pair">${link("scan/list", t("Not this one?"), "button")}<button class="main" data-do="learned">${t(isNew(x.id) ? "Got it" : "Done")}</button></div>`;
+    figure(x);
+    const box = $("#photo"), from = photo && box.querySelector("canvas");
+    photo = null;
+    if (stage.info && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const wrap = $("#stage").classList;
+      wrap.add("building");
+      const run = () => {
+        if (stage.exercise !== x) return;
+        morph(stage, from, () => { stage.playing = true; wrap.remove("building"); });
+        if (from) { box.className = "full fade"; setTimeout(() => (box.hidden = true), 350); }
+      };
+      stage.playing = false;
+      // The panel changes the stage's size, so measure after it is drawn
+      requestAnimationFrame(run);
+    }
+    return {
+      top: heading(t(m.name), "scan"), panel: body(), keepPhoto: !!from,
+      do: { ...Object.fromEntries(moves.map((y) => [y.id, () => { x = y; figure(x); $("#stage").classList.remove("building"); $("#panel").innerHTML = body(); }])), learned: () => learn(x.id) },
     };
   },
 
@@ -247,6 +299,37 @@ function finishSet() {
   if (run.voice) speak(t("Set done. Rest."), `${state.language}-IN`);
 }
 
+// Draws the photo over the stage, asks the backend what it shows, then opens that machine
+async function scan(file) {
+  const box = $("#photo"), note = (line) => { const p = $("#panel [role=status]"); if (p) p.textContent = line; };
+  let img;
+  try { img = await createImageBitmap(file); } catch { return note(t("That file isn't a photo we can open.")); }
+  const draw = (canvas, w, h, fit) => {
+    const s = fit(w / img.width, h / img.height);
+    Object.assign(canvas, { width: Math.round(fit === Math.max ? w : img.width * s), height: Math.round(fit === Math.max ? h : img.height * s) });
+    canvas.getContext("2d").drawImage(img, (canvas.width - img.width * s) / 2, (canvas.height - img.height * s) / 2, img.width * s, img.height * s);
+    return canvas;
+  };
+  box.className = "full busy";
+  box.hidden = false;
+  draw(box.querySelector("canvas"), $("#stage").clientWidth, $("#stage").clientHeight, Math.max);
+  note(t("Looking at your machine…"));
+  const mine = (photo = {});
+  // Redrawing the photo smaller also removes its location data
+  const image = draw(document.createElement("canvas"), 1024, 1024, (a, b) => Math.min(a, b, 1)).toDataURL("image/jpeg", 0.88);
+  let id, failed;
+  try {
+    const r = await fetch("api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+    if (!r.ok) throw new Error(`scan ${r.status}`);
+    id = (await r.json()).id;
+  } catch { failed = true; }
+  if (photo !== mine) return;
+  const m = machines.find((x) => x.id === id);
+  if (m?.exercises.length) return go(`scan/${id}`);
+  box.classList.remove("busy");
+  note(failed ? t("The scanner can't answer right now. Try again, or pick it by name.") : m ? t("{name}: we can't show this one yet.", { name: t(m.name) }) : t("We couldn't find a machine we know. Move closer and try again."));
+}
+
 function ask(x) {
   const box = $("#ask"), quick = ["Make it harder", "Make it easier", "Where should I feel it?"];
   box.innerHTML = html`<form method="dialog"><h2 id="ask-title">${t("Ask about {name}", { name: t(x.name) })}</h2>
@@ -273,8 +356,9 @@ function ask(x) {
   box.showModal();
 }
 
-let screen, actions;
-function render() {
+let screen, actions, latest = 0;
+async function render() {
+  const mine = ++latest;
   let [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
   if (!state.profile) name = "profile";
   if (!SCREENS[name]) name = "home";
@@ -282,12 +366,14 @@ function render() {
   $("#ask").open && $("#ask").close();
   screen = name;
   $("#tag").textContent = "";
-  const s = SCREENS[name](arg);
-  if (!s) return;
+  $("#stage").classList.remove("building");
+  const s = await SCREENS[name](arg);
+  if (!s || mine !== latest) return;
   actions = s;
   document.body.dataset.screen = name;
   $("#stage").hidden = s.figure === false;
-  $("#strain").hidden = !["learn", "train"].includes(name);
+  if (!s.keepPhoto) $("#photo").hidden = true;
+  $("#strain").hidden = !["learn", "train"].includes(name) && !(name === "scan" && stage.exercise);
   $("#top").innerHTML = s.top;
   $("#panel").innerHTML = s.panel;
   $("#panel").scrollTop = 0;
@@ -302,7 +388,7 @@ $("#panel").onchange = (e) => {
 };
 
 // Finger on the body lights up muscles, finger beside it turns the body
-const canvas = $("canvas");
+const canvas = $("#view");
 let drag = null, hovered = null;
 function hover(e) {
   const area = areaOf(stage.pick(e.clientX, e.clientY));
