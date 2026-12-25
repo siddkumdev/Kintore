@@ -11,6 +11,23 @@ This is what we told the organisers in Checkpoint 1, so it has to be true by the
 - **Sarvam 105B** builds the plan from the quiz answers.
 - **Bulbul** is a voice coach in the user's headphones that talks them through each set.
 
+The point of the app is **learning new exercises**, not logging workouts. When a choice is unclear, pick the option that teaches the user something new.
+
+## Planned features
+
+These are agreed, but not built:
+
+- **Something new each time:** the plan should favour exercises the user has not done yet. Today the same quiz answers and muscle always give the same list.
+- **Visual guides:** each exercise shows how to do it, not only a written tip. The format (pictures, animation or video) is not decided.
+- **Token Factory:** we want to use one of its open-weight models as well as Sarvam 105B. Its job is not decided. Give it a real one, because judges score depth, not the number of products.
+
+These are still open, so ask before building them:
+
+- The final look of the main screen. The body map with a barbell that fills up is the first version.
+- More game features beyond plates and levels.
+
+The quiz asks about training experience and does **not** ask about ethnicity. It does not change which exercises suit someone.
+
 ## Hackathon rules that affect the code
 
 - Sarvam Year-End Hackathon, **Hit the Gym** track, team of 2.
@@ -33,7 +50,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 - **Works:** quiz, front and back body map, exercises by level and goal, set-by-set workout, progress saved in the browser.
 - **Not connected:** the app makes no Sarvam calls. Exercises come from a fixed list in `frontend/plan.js`.
-- **Missing:** the backend, voice, exercise pictures and a live link.
+- **Missing:** the backend, voice, everything under "Planned features" and a live link.
 
 ## Contract between frontend and backend
 
