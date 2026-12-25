@@ -1,130 +1,356 @@
-import { EXERCISES, DEFAULT_PROFILE, PLATES_PER_BAR, planFor, progress, dayKey, daysThisWeek } from "./plan.js";
-import { OUTLINE, VIEWS } from "./body.js";
+import { LIST, BY_ID, AREAS, ROUTINES, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, forArea, routineFor, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
+import { LANGUAGES, setLanguage, t } from "./lang.js";
+import { speak, hush } from "./voice.js";
+import { Stage } from "./stage.js";
 
-const $ = (id) => document.getElementById(id);
-const title = (word) => word[0].toUpperCase() + word.slice(1);
+const $ = (q) => document.querySelector(q);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const html = String.raw;
 
 // shortcut: progress lives in this browser only, move it to the backend when users need accounts
-const state = {
-  profile: null,
-  plates: 0,
-  trained: {},
-  days: [],
-  ...JSON.parse(localStorage.getItem("kintore") ?? "{}"),
-};
+const state = { profile: null, language: "en", plates: 0, days: [], learned: {}, lit: {}, routines: [], ...JSON.parse(localStorage.getItem("kintore") ?? "{}") };
 const save = () => localStorage.setItem("kintore", JSON.stringify(state));
+const me = () => ({ ...DEFAULT_PROFILE, ...state.profile });
+const today = () => dayKey(new Date());
+const isNew = (id) => !(id in state.learned);
 
-let view = "front";
-let muscle = "chest";
-const plan = () => planFor(state.profile ?? DEFAULT_PROFILE, muscle);
+const LEVELS = ["Beginner", "Under a year", "A year or more"];
+const AREA_NAMES = { chest: "Chest", shoulders: "Shoulders", biceps: "Biceps", triceps: "Triceps", forearms: "Forearms", core: "Core", back: "Back", glutes: "Glutes", quads: "Quads", hamstrings: "Hamstrings", calves: "Calves" };
+// Where the camera looks when a muscle is picked
+const LOOK = {
+  chest: [0, 1.3], shoulders: [20, 1.35], biceps: [15, 1.25], triceps: [160, 1.25], forearms: [15, 1.05], core: [0, 1.1],
+  back: [180, 1.25], glutes: [180, 0.9], quads: [10, 0.75], hamstrings: [175, 0.7], calves: [165, 0.4],
+};
+const ICONS = {
+  play: '<path d="M8 5v14l11-7z"/>', plus: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/>', back: '<path d="M15 5l1.5 1.5L11 12l5.5 5.5L15 19l-7-7z"/>',
+  user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/>',
+  gear: '<path d="M4 6h9v2H4zm13 0h3v2h-3zM4 16h3v2H4zm7 0h9v2h-9zM14 4h2v6h-2zM8 14h2v6H8z"/>',
+  turn: '<path d="M12 5V2L7 6l5 4V7a5 5 0 11-5 5H5a7 7 0 107-7z"/>',
+};
+const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-const mirrored = (d) => `<path d="${d}"/><path d="${d}" transform="matrix(-1 0 0 1 200 0)"/>`;
+const stage = new Stage($("canvas"), { body: "#39423a", muscle: "#6c786f", neon: "#b4ff2b", peak: "#ff6a2b" });
+if (location.hash === "#debug") window.stage = stage;
 
-function drawBody() {
-  $("body").innerHTML =
-    `<g class="outline"><ellipse cx="100" cy="27" rx="14" ry="18"/>${mirrored(OUTLINE)}</g>` +
-    Object.entries(VIEWS[view])
-      .map(([name, paths]) => `<g class="muscle" data-muscle="${name}" tabindex="0" role="button" aria-label="${title(name)}">${paths.map(mirrored).join("")}</g>`)
-      .join("");
-  $("flip").textContent = view === "front" ? "Show back" : "Show front";
+const go = (path) => { location.hash = `#/${path}`; };
+const link = (path, body, cls = "") => `<a href="#/${path}" class="${cls}">${body}</a>`;
+const row = (x, extra = "") => html`<b>${t(x.name)}${isNew(x.id) ? `<em>${t("New")}</em>` : ""}</b><small>${t(x.gear)}${extra}</small>`;
+const amount = (x) => { const d = dose(x, me().goal); return `${d.sets} × ${d.secs ? t("{n} sec", { n: d.secs }) : t("{n} reps", { n: d.reps })}`; };
+
+// Any training or learning today keeps the streak
+function markToday() { state.days = [...new Set([...state.days, today()])]; }
+
+function litMuscles(picked) {
+  const out = {};
+  for (const [area, day] of Object.entries(state.lit)) for (const g of AREAS[area] ?? []) out[g] = 0.15 + 0.45 * glow(day);
+  for (const [area, day] of Object.entries(state.lit)) if (!glow(day)) for (const g of AREAS[area] ?? []) out[g] = 0;
+  for (const g of AREAS[picked] ?? []) out[g] = 1;
+  return out;
 }
 
-function render() {
+const bar = () => {
   const { level, loaded } = progress(state.plates);
-  const target = (state.profile ?? DEFAULT_PROFILE).days;
-  $("level").textContent = `Level ${level}`;
-  $("week").textContent = `${daysThisWeek(state.days)} of ${target} days this week`;
+  return html`<span class="plates" role="img" aria-label="${t("{n} of {of} plates to the next level", { n: loaded, of: PLATES_PER_BAR })}">${Array.from({ length: PLATES_PER_BAR }, (_, i) => `<i class="${i < loaded ? "on" : ""}"></i>`).join("")}</span><b>${t("Level {n}", { n: level })}</b>`;
+};
+const heading = (title, back = "") => html`${link(back, `${icon("back")}<span class="sr">${t("Go back")}</span>`, "round")}<h1>${title}</h1>`;
 
-  // Plates go on in pairs from the inside out, like a real bar
-  const slot = (n) => `<i class="plate p${n >> 1}${n < loaded ? " on" : ""}"></i>`;
-  const side = (first) => [0, 2, 4, 6].map((n) => slot(n + first)).join("");
-  $("bar").innerHTML = `<span class="side left">${side(0)}</span><span class="grip"></span><span class="side">${side(1)}</span>`;
-  $("bar").setAttribute("aria-label", `${loaded} of ${PLATES_PER_BAR} plates loaded towards level ${level + 1}`);
+// Each screen fills the header and panel. `figure: false` hides the 3D body.
+let routine = { name: "", ids: [] }, run = null, draft = { name: "", ids: [] };
 
-  for (const g of document.querySelectorAll(".muscle")) {
-    g.setAttribute("aria-pressed", g.dataset.muscle === muscle);
-    g.dataset.trained = Math.min(state.trained[g.dataset.muscle] ?? 0, 3);
-  }
-  $("muscle").value = muscle;
-  $("exercises").innerHTML = plan()
-    .map((e) => `<li><h2>${e.name}</h2><b>${e.sets} × ${e.target}</b><p>${e.cue}</p></li>`)
-    .join("");
-}
+const SCREENS = {
+  home() {
+    const move = moveOfTheDay(me(), state.learned, today()), done = state.learnedOn === today(), n = streak(state.days);
+    figure(null, { yaw: 14, tilt: 4, dist: 3.35, look: [0, 0.93, 0] });
+    stage.light(litMuscles());
+    $("#rail").innerHTML = link("start", `${icon("play")}${t("Start workout")}`, "main") + link("create", `${icon("plus")}${t("Create workout")}`) + link("profile", `${icon("user")}${t("Profile")}`) + link("settings", `${icon("gear")}${t("Settings")}`);
+    return {
+      top: html`<div class="level">${bar()}</div><div class="streak">${n ? `<b>${n}</b> ${t(n === 1 ? "day streak" : "days in a row")}` : t("Start a streak today")}</div>`,
+      panel: html`
+        <nav class="sr" aria-label="${t("Muscles")}">${Object.keys(AREAS).map((a) => link(`muscle/${a}`, t(AREA_NAMES[a]))).join("")}</nav>
+        ${done || !move
+          ? `<div class="card done"><small>${t("Today's new move")}</small><b>${t(done ? "Learned. Come back tomorrow for the next one." : "You know every move at your level.")}</b><small>${t("{n} of {of} moves learned", { n: Object.keys(state.learned).length, of: LIST.length })}</small></div>`
+          : link(`learn/${move.id}`, `<small>${t("Today's new move")}</small><b>${t(move.name)}</b><small>${t("Watch it, learn it, keep your streak")}</small>${icon("play")}`, "card daily")}`,
+    };
+  },
 
-function pick(name) {
-  muscle = name;
-  if (!(name in VIEWS[view])) {
-    view = view === "front" ? "back" : "front";
-    drawBody();
-  }
-  render();
-}
+  muscle(area) {
+    if (!AREAS[area]) return go("");
+    const [yaw, y] = LOOK[area];
+    figure(null, { yaw, tilt: 4, dist: 2.5, look: [0, y, 0] });
+    stage.light(litMuscles(area));
+    const list = forArea(me(), area, state.learned);
+    return { top: heading(t(AREA_NAMES[area])), panel: html`<ul class="list">${list.map((x) => `<li>${link(`learn/${x.id}`, row(x))}</li>`).join("")}</ul>` };
+  },
 
-// Workout: one set at a time, one plate per finished exercise
-let queue, index, set, done;
+  learn(id) {
+    const x = BY_ID[id];
+    if (!x) return go("");
+    figure(x);
+    return {
+      top: heading(t(x.name), `muscle/${areaOf(x.group)}`),
+      panel: html`<ol class="cues">${x.cues.map((c) => `<li>${t(c)}</li>`).join("")}</ol>
+        <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button data-do="learned" class="main">${t(isNew(id) ? "Got it" : "Done")}</button></div>`,
+      do: { ask: () => ask(x), learned: () => { if (isNew(id)) { state.learned[id] = 0; state.learnedOn = today(); markToday(); save(); } go(""); } },
+    };
+  },
 
-function renderSession() {
-  const e = queue[index];
-  $("session-step").textContent = e ? `Exercise ${index + 1} of ${queue.length}` : "Workout done";
-  $("session-name").textContent = e ? e.name : `${title(muscle)} trained`;
-  $("session-cue").textContent = e ? e.cue : `You loaded ${done} plates onto your bar.`;
-  $("session-target").textContent = e ? `Set ${set} of ${e.sets}: ${e.target}` : "";
-  $("session-next").textContent = e ? "Set done" : "Back to my body map";
-  $("session-end").hidden = !e;
-}
+  start() {
+    const card = (path, name, ids) => link(path, `<b>${name}</b><small>${t("{n} exercises, {m} new to you", { n: ids.length, m: ids.filter(isNew).length })}</small>`, "card");
+    return {
+      figure: false, top: heading(t("Pick a workout")),
+      panel: html`<div class="stack">${state.routines.map((r, i) => card(`mode/my-${i}`, esc(r.name), r.ids)).join("")}
+        ${Object.entries(ROUTINES).map(([k, r]) => card(`mode/${k}`, t(r.name), routineFor(me(), r.areas, state.learned))).join("")}
+        ${link("create", t("Create workout"), "plain")}</div>`,
+    };
+  },
 
-$("start").onclick = () => {
-  [queue, index, set, done] = [plan(), 0, 1, 0];
-  renderSession();
-  $("session").showModal();
+  mode(key) {
+    const mine = key?.startsWith("my-") && state.routines[+key.slice(3)], preset = ROUTINES[key];
+    if (!mine && !preset) return go("start");
+    routine = mine ? { ...mine } : { name: t(preset.name), ids: routineFor(me(), preset.areas, state.learned) };
+    const begin = (voice) => () => { run = { voice, at: 0, set: 1, fresh: 0, resting: false }; go("train"); };
+    return {
+      figure: false, top: heading(esc(routine.name), "start"),
+      panel: html`<ul class="list">${routine.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id])}`)}</li>`).join("")}</ul>
+        <div class="stack"><button class="main" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
+        ${mine ? `<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : ""}</div>`,
+      do: { voice: begin(true), visual: begin(false), remove: () => { state.routines.splice(+key.slice(3), 1); save(); go("start"); } },
+    };
+  },
+
+  train() {
+    if (!run) return go("start");
+    const x = BY_ID[routine.ids[run.at]], d = dose(x, me().goal);
+    if (stage.exercise !== x) figure(x);
+    run.reps = 0;
+    run.time = 0;
+    stage.playing = true;
+    stage.clock = 0;
+    if (run.voice) speak([run.set === 1 && t(x.name), `${t("Set")} ${run.set}`, t(x.cues[(run.set - 1) % x.cues.length])].filter(Boolean).join(". "), `${state.language}-IN`);
+    return {
+      top: html`${heading(t(x.name), "start")}<small>${run.at + 1}/${routine.ids.length}</small>`,
+      panel: html`<div class="count"><b id="count">0</b><span>/ ${d.secs ? t("{n} sec", { n: d.secs }) : t("{n} reps", { n: d.reps })}</span><small>${t("Set")} ${run.set}/${d.sets}</small></div>
+        <p class="cue">${t(x.cues[(run.set - 1) % x.cues.length])}</p>
+        <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="next">${t("Set done")}</button></div>`,
+      do: { ask: () => ask(x), next: () => nextSet(x, d) },
+    };
+  },
+
+  done() {
+    if (!run) return go("");
+    const areas = [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))], { fresh } = run, count = routine.ids.length;
+    run = null;
+    figure(null, { yaw: 0, tilt: 4, dist: 3.6, look: [0, 0.93, 0] });
+    // Trained muscles light up one after another while the body turns
+    const lit = {};
+    stage.light(lit);
+    areas.forEach((a, i) => setTimeout(() => { for (const g of AREAS[a]) lit[g] = 1; if (location.hash === "#/done") { stage.light(lit); stage.goal.yaw = LOOK[a][0]; navigator.vibrate?.(30); } }, 500 + i * 650));
+    if (count) speakIf(t("Workout done. Well done."));
+    return {
+      top: html`<h1>${t("Workout done")}</h1>`,
+      panel: html`<div class="level big">${bar()}</div><p>${t("{n} exercises finished. {m} were new to you.", { n: count, m: fresh })}</p><p>${t("{n} of {of} days this week", { n: daysThisWeek(state.trainedDays ?? []), of: me().days })}</p><a href="#/" class="button main">${t("See my body")}</a>`,
+    };
+  },
+
+  create() {
+    const shown = LIST.filter((x) => x.level <= me().level);
+    return {
+      figure: false, top: heading(t("Create workout")),
+      panel: html`<form class="create" data-submit="save">
+        <label>${t("Name")}<input name="name" maxlength="30" required value="${esc(draft.name)}" placeholder="${t("Monday push")}"></label>
+        ${Object.keys(AREAS).map((a) => `<details ${a === "chest" ? "open" : ""}><summary>${t(AREA_NAMES[a])}</summary>${shown.filter((x) => areaOf(x.group) === a).map((x) => `<label class="pick"><input type="checkbox" name="id" value="${x.id}" ${draft.ids.includes(x.id) ? "checked" : ""}><span>${row(x)}</span></label>`).join("")}</details>`).join("")}
+        <p class="error" role="alert"></p><button class="main">${t("Save workout")}</button></form>`,
+      do: {
+        save: (form) => {
+          const ids = form.getAll("id"), name = form.get("name").trim();
+          if (!ids.length || !name) return void ($(".error").textContent = t(ids.length ? "Give your workout a name." : "Pick at least one exercise."));
+          state.routines.push({ name, ids });
+          save();
+          go("start");
+        },
+      },
+    };
+  },
+
+  profile() {
+    const p = me(), first = !state.profile;
+    const choice = (name, legend, options) => html`<fieldset><legend>${t(legend)}</legend>${options.map(([v, label]) => `<label class="chip"><input type="radio" name="${name}" value="${v}" required ${!first && String(p[name]) === String(v) ? "checked" : ""}><span>${typeof label === "number" ? label : t(label)}</span></label>`).join("")}</fieldset>`;
+    return {
+      figure: false, top: first ? html`<h1>${t("Set up your coach")}</h1>` : heading(t("Profile")),
+      panel: html`<form data-submit="save">
+        ${choice("body", "Which body should we show?", [["male", "Male"], ["female", "Female"]])}
+        ${choice("level", "How long have you been training?", LEVELS.map((l, i) => [i, l]))}
+        ${choice("days", "How many days a week?", [2, 3, 4, 5].map((n) => [n, n]))}
+        ${choice("goal", "What do you want most?", [["strength", "Get stronger"], ["muscle", "Build muscle"], ["fitness", "Get fitter"]])}
+        <button class="main">${t(first ? "Show my body map" : "Save")}</button></form>`,
+      do: {
+        save: async (f) => {
+          state.profile = { body: f.get("body"), level: +f.get("level"), days: +f.get("days"), goal: f.get("goal") };
+          save();
+          go("");
+          await stage.load(me().body);
+        },
+      },
+    };
+  },
+
+  settings() {
+    return {
+      figure: false, top: heading(t("Settings")),
+      panel: html`<fieldset><legend>${t("Language")}</legend>${Object.entries(LANGUAGES).map(([k, n]) => `<label class="chip"><input type="radio" name="language" value="${k}" ${state.language === k ? "checked" : ""}><span lang="${k}">${n}</span></label>`).join("")}</fieldset>
+        <p class="note">${t("The voice coach uses this language too.")}</p>`,
+      change: async (e) => { state.language = e.target.value; save(); await setLanguage(state.language); render(); },
+    };
+  },
 };
 
-$("session-next").onclick = () => {
-  if (!queue[index]) return $("session").close();
-  if (set++ === queue[index].sets) {
-    [index, set, done] = [index + 1, 1, done + 1];
+const speakIf = (line) => state.voiceOn && speak(line, `${state.language}-IN`);
+
+function figure(x, view) {
+  if (stage.info) stage.setExercise(x);
+  else stage.exercise = x;
+  stage.light({});
+  stage.playing = !!x;
+  if (view) Object.assign(stage.goal, view);
+}
+
+function nextSet(x, d) {
+  if (run.set++ >= d.sets) {
+    if (!state.learned[x.id]) run.fresh++;
+    state.learned[x.id] = (state.learned[x.id] ?? 0) + 1;
+    state.lit[areaOf(x.group)] = today();
+    state.trainedDays = [...new Set([...(state.trainedDays ?? []), today()])];
     state.plates++;
-    state.trained[muscle] = (state.trained[muscle] ?? 0) + 1;
-    state.days = [...new Set([...state.days, dayKey(new Date())])];
+    state.voiceOn = run.voice;
+    markToday();
     save();
-    render();
+    run.set = 1;
+    run.at++;
+    navigator.vibrate?.(40);
   }
-  renderSession();
-};
-$("session-end").onclick = () => $("session").close();
-
-function openQuiz() {
-  for (const [key, value] of Object.entries(state.profile ?? {}))
-    $("quiz").querySelector(`[name=${key}][value="${value}"]`).checked = true;
-  $("quiz").returnValue = "";
-  $("quiz").showModal();
+  if (run.at >= routine.ids.length) go("done");
+  else render();
 }
-$("edit").onclick = openQuiz;
-$("quiz").onclose = () => {
-  if ($("quiz").returnValue !== "save") return;
-  const answers = new FormData($("quiz").querySelector("form"));
-  state.profile = { level: +answers.get("level"), days: +answers.get("days"), goal: answers.get("goal") };
-  save();
-  render();
+
+stage.onRep = () => {
+  if (!run || location.hash !== "#/train") return;
+  const d = dose(stage.exercise, me().goal);
+  if (d.secs || run.reps >= d.reps) return;
+  $("#count").textContent = ++run.reps;
+  if (run.reps === d.reps) finishSet();
+  else if (run.voice) speak(String(run.reps), `${state.language}-IN`);
+};
+function finishSet() {
+  stage.playing = false;
+  $("[data-do=next]").classList.add("ready");
+  navigator.vibrate?.(60);
+  if (run.voice) speak(t("Set done. Rest."), `${state.language}-IN`);
+}
+
+function ask(x) {
+  const box = $("#ask"), quick = ["Make it harder", "Make it easier", "Where should I feel it?"];
+  box.innerHTML = html`<form method="dialog"><h2 id="ask-title">${t("Ask about {name}", { name: t(x.name) })}</h2>
+    <div class="chips">${quick.map((q) => `<button type="button" data-q="${t(q)}">${t(q)}</button>`).join("")}</div>
+    <label><span class="sr">${t("Your question")}</span><input name="q" maxlength="200" placeholder="${t("Your question")}" autocomplete="off"></label>
+    <p class="answer" aria-live="polite"></p>
+    <div class="pair"><button value="close">${t("Close")}</button><button type="button" class="main" data-q="">${t("Ask")}</button></div></form>`;
+  const send = async (question) => {
+    if (!question) return;
+    const out = box.querySelector(".answer");
+    out.textContent = t("Thinking…");
+    try {
+      const r = await fetch("api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exercise: x.name, question, level: me().level, language: `${state.language}-IN` }) });
+      if (!r.ok) throw new Error(`ask ${r.status}`);
+      out.textContent = (await r.json()).answer;
+      if (run?.voice) speak(out.textContent, `${state.language}-IN`);
+    } catch {
+      out.textContent = t("The coach can't answer right now. Try again in a moment.");
+    }
+  };
+  box.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => send(b.dataset.q || box.querySelector("input").value.trim())));
+  box.querySelector("form").onsubmit = (e) => { if (e.submitter?.value !== "close") { e.preventDefault(); send(box.querySelector("input").value.trim()); } };
+  hush();
+  box.showModal();
+}
+
+let screen, actions;
+function render() {
+  let [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
+  if (!state.profile) name = "profile";
+  if (!SCREENS[name]) name = "home";
+  if (name !== "train") hush();
+  $("#ask").open && $("#ask").close();
+  screen = name;
+  $("#tag").textContent = "";
+  const s = SCREENS[name](arg);
+  if (!s) return;
+  actions = s;
+  document.body.dataset.screen = name;
+  $("#stage").hidden = s.figure === false;
+  $("#strain").hidden = !["learn", "train"].includes(name);
+  $("#top").innerHTML = s.top;
+  $("#panel").innerHTML = s.panel;
+  $("#panel").scrollTop = 0;
+  $("#turn").innerHTML = `${icon("turn")}<span class="sr">${t("Turn around")}</span>`;
+  $("#strain .ends").innerHTML = `<span>${t("Stretch")}</span><span>${t("Squeeze")}</span>`;
+}
+$("#panel").onclick = (e) => { const b = e.target.closest("[data-do]"); if (b) actions.do[b.dataset.do](); };
+$("#panel").onsubmit = (e) => { e.preventDefault(); actions.do[e.target.dataset.submit](new FormData(e.target)); };
+$("#panel").onchange = (e) => {
+  if (screen === "create") { const f = new FormData(e.target.form); draft = { name: f.get("name"), ids: f.getAll("id") }; }
+  actions.change?.(e);
 };
 
-$("muscle").innerHTML = Object.keys(EXERCISES).map((m) => `<option value="${m}">${title(m)}</option>`).join("");
-$("muscle").onchange = (e) => pick(e.target.value);
-$("flip").onclick = () => {
-  view = view === "front" ? "back" : "front";
-  drawBody();
-  render();
+// Finger on the body lights up muscles, finger beside it turns the body
+const canvas = $("canvas");
+let drag = null, hovered = null;
+function hover(e) {
+  const area = areaOf(stage.pick(e.clientX, e.clientY));
+  if (area === hovered) return;
+  hovered = area;
+  stage.light(litMuscles(area));
+  $("#tag").textContent = area ? t(AREA_NAMES[area]) : "";
+  if (area && drag) navigator.vibrate?.(8);
+}
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  const on = screen === "home" && stage.pick(e.clientX, e.clientY);
+  drag = { x: e.clientX, yaw: stage.goal.yaw, spin: !on };
+  if (on) { hovered = null; hover(e); }
 };
-$("body").onclick = (e) => {
-  const g = e.target.closest(".muscle");
-  if (g) pick(g.dataset.muscle);
+canvas.onpointermove = (e) => {
+  if (drag?.spin) stage.goal.yaw = drag.yaw - (e.clientX - drag.x) * 0.6;
+  else if (screen === "home" && (drag || e.pointerType === "mouse")) hover(e);
 };
-$("body").onkeydown = (e) => {
-  if (e.key !== "Enter" && e.key !== " ") return;
-  e.preventDefault();
-  pick(e.target.dataset.muscle);
-};
+canvas.onpointerup = () => { if (drag && !drag.spin && hovered) go(`muscle/${hovered}`); drag = hovered = null; };
+canvas.onpointercancel = () => { drag = hovered = null; };
+canvas.onpointerleave = () => { if (screen === "home" && !drag) { hovered = null; stage.light(litMuscles()); $("#tag").textContent = ""; } };
+$("#turn").onclick = () => { stage.goal.yaw += 180; };
 
-drawBody();
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  stage.frame(dt);
+  if (stage.exercise && !$("#strain").hidden) {
+    const [group, tight] = stage.main();
+    $("#strain b").textContent = t(AREA_NAMES[areaOf(group)]);
+    $("#strain i").style.left = `${tight * 100}%`;
+  }
+  if (run && screen === "train" && stage.playing) {
+    const { secs } = dose(stage.exercise, me().goal);
+    if (secs) {
+      run.time += dt;
+      $("#count").textContent = Math.min(Math.floor(run.time), secs);
+      if (run.time >= secs) finishSet();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+await setLanguage(state.language);
+window.onhashchange = render;
 render();
-if (!state.profile) openQuiz();
+await stage.load(me().body).catch(() => { $("#tag").textContent = t("The 3D body couldn't load. Check your connection and reload."); });
+render();
+requestAnimationFrame(tick);

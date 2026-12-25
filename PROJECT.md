@@ -15,18 +15,31 @@ The point of the app is **learning new exercises**, not logging workouts. When a
 
 ## Planned features
 
-These are agreed, but not built:
+Agreed, but not built:
 
-- **Something new each time:** the plan should favour exercises the user has not done yet. Today the same quiz answers and muscle always give the same list.
-- **Visual guides:** each exercise shows how to do it, not only a written tip. The format (pictures, animation or video) is not decided.
-- **Token Factory:** we want to use one of its open-weight models as well as Sarvam 105B. Its job is not decided. Give it a real one, because judges score depth, not the number of products.
+- **Sarvam plan:** the backend picks the exercises. Until then the app picks them itself, new ones first.
+- **Bulbul voice:** the app already talks through every set, with the phone's own voice. It switches to Bulbul when `/api/voice` exists.
+- **Ask about this exercise:** the screen is built and waits for `/api/ask`. Answers cover that exercise only.
+- **Scan a machine (Token Factory):** the user photographs a gym machine. A Token Factory vision model says which one it is, then the photo turns into our own 3D version with the figure using it. Sarvam has no model that turns a photo into 3D, so the 3D machine is one we already built.
+- **Android app:** wrap the web app with Capacitor once the screens settle.
 
 These are still open, so ask before building them:
 
-- The final look of the main screen. The body map with a barbell that fills up is the first version.
-- More game features beyond plates and levels.
+- Onboarding steps. Today it is one screen of four questions.
+- The coach's personality.
+- More game features beyond the daily move, streak, plates and glowing muscles.
 
 The quiz asks about training experience and does **not** ask about ethnicity. It does not change which exercises suit someone.
+
+## UI direction
+
+- **A phone app.** Design for a phone held upright. It should never feel like a website, and it must stay uncluttered.
+- The home screen is the body. Drag over it to light up muscles, tap one for its exercises, drag beside it to turn it.
+- Right side: Start workout, Create workout, Profile, Settings.
+- **A reason to open it daily:** one new move a day, a streak that also counts learning on rest days, and trained muscles that keep glowing for a week.
+- **Colours:** black `#0b0d0b`, panel `#181c18`, neon `#b4ff2b`, orange `#ff6a2b`, off-white `#f1f5ee`. On a muscle, neon always means stretched and orange always means squeezed.
+- **Languages:** English first, plus the 10 Indian languages Bulbul speaks.
+- Only commit artwork whose licence allows it. The 3D figures are our own work, so they are fine.
 
 ## Hackathon rules that affect the code
 
@@ -34,6 +47,7 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 - The countdown on the hackathon page ends at **midnight IST at the end of Dec 29, 2026**. Aim to submit that evening.
 - Judges decide 90% of the score, the leaderboard 10%. One flow that works every time beats many half-working features.
 - Judges look at five things: does it work, Sarvam depth, usefulness, originality and polish.
+- Leaderboard points: 10 for each of the first 3 Sarvam products a feature really uses, then 5 each. 2 for each Indian language that works, up to 10 languages. 10 for a live link, 10 for a demo video, 5 for a clear README.
 - The repo stays public. Commit every day from Dec 25 to Dec 29.
 - The final submission needs a README with setup steps and a working link or demo video.
 
@@ -48,13 +62,30 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Current state
 
-- **Works:** quiz, front and back body map, exercises by level and goal, set-by-set workout, progress saved in the browser.
-- **Not connected:** the app makes no Sarvam calls. Exercises come from a fixed list in `frontend/plan.js`.
-- **Missing:** the backend, voice, everything under "Planned features" and a live link.
+- **Works:** setup questions, 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages. Progress is saved in the browser.
+- **Works without Sarvam for now:** the voice coach uses the phone's own voice, which may not speak every language.
+- **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
+- **Not connected:** the app makes no live Sarvam calls. "Ask the coach" shows an error until the backend exists.
+- **Missing:** the backend, machine scan, Android app and a live link.
+
+## How the 3D figure works
+
+| File | Job |
+|---|---|
+| `design/figure/anatomy.py` | Where each muscle starts and ends |
+| `design/figure/build.py` | Blender script that sculpts, rigs and exports `frontend/models/` |
+| `frontend/rig.js` | Turns a pose into bone positions and measures each muscle's length |
+| `frontend/exercises.js` | All exercises: muscles, tips, key poses and equipment |
+| `frontend/props.js` | Gym equipment |
+| `frontend/stage.js` | Drawing, colours and camera |
+| `design/sheet.html` | Shows any exercise at any moment, to check poses by eye |
+
+- **To add an exercise,** copy a similar line in `exercises.js`, then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
+- **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
 
 ## Contract between frontend and backend
 
-**This is a proposal.** The two routes below do not exist yet. Change them here if you need something different.
+**This is a proposal.** The three routes below do not exist yet. Change them here if you need something different.
 
 ### `POST /api/plan`
 
@@ -69,11 +100,14 @@ Request:
 - `goal`: `strength`, `muscle` or `fitness`
 - `muscle`: `chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `core`, `back`, `glutes`, `quads`, `hamstrings` or `calves`
 
+Also send `done`, the ids the user already did, so the plan can favour new ones: `"done": ["lat-pulldown"]`.
+
 Response, 2 or 3 exercises:
 
 ```json
 [
   {
+    "id": "arnold-press",
     "name": "Arnold press",
     "cue": "Start with palms facing you and rotate them forward as you press.",
     "sets": 3,
@@ -84,6 +118,8 @@ Response, 2 or 3 exercises:
 
 `target` is display text, such as `10 reps` or `30 sec`. `sets` is a whole number.
 
+`id` must be one of the ids in `frontend/exercises.js`, or the figure has nothing to show. Give the model the list for the user's level and reject anything else.
+
 This is the shape `planFor()` in `frontend/plan.js` returns today. The frontend will keep that list as the fallback for when the API fails, so a demo never shows an empty screen.
 
 ### `POST /api/voice`
@@ -92,7 +128,15 @@ Request: `{ "text": "Set 1 of 3. Ten reps.", "language": "en-IN" }`
 
 Response: the audio file, with the right `Content-Type`.
 
-The frontend will call it from `renderSession()` in `frontend/app.js`, which runs at every set.
+`frontend/voice.js` already calls this at every set and rep, and falls back to the phone's voice if it fails. Use the phone's language codes: `hi-IN`, `ta-IN`, `od-IN` and so on.
+
+### `POST /api/ask`
+
+Request: `{ "exercise": "Arnold press", "question": "How do I make this harder?", "level": 1, "language": "en-IN" }`
+
+Response: `{ "answer": "..." }`, two or three short sentences, so it can also be read aloud.
+
+`frontend/app.js` already calls this. Refuse questions that are not about the exercise. For pain or injury, tell the user to stop and see a professional.
 
 ### Backend must
 
@@ -116,7 +160,7 @@ Check model names and parameters in the docs or the installed SDK. Do not guess 
 
 1. **Never commit the API key.** It lives in `.env`, which Git ignores, and only the backend reads it. Nothing in `frontend/` may contain it.
 2. **Do not claim a feature works until you have run it.** Keep "Current state" above honest.
-3. **Keep the frontend plain HTML, CSS and JavaScript.** No framework, build step or package without agreement from both of us.
+3. **Keep the frontend plain HTML, CSS and JavaScript.** No framework, build step or package without agreement from both of us. three.js is the one exception, saved in `frontend/vendor/`.
 4. **Do not add features that are not in this file.** Accounts, social feeds, calorie tracking and a mobile app are out of scope.
 5. **Keep exercise advice safe.** Beginners get beginner exercises. No medical advice, and no claims about treating injuries.
 6. **Pull before you start, and never force-push `main`.**

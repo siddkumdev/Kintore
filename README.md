@@ -2,7 +2,7 @@
 
 An AI gym coach for beginners and regulars who want to try new exercises or train new muscle groups. Built for the Sarvam Year-End Hackathon, Hit the Gym track.
 
-<img src="docs/main-screen.png" alt="Main screen: a body map with the shoulders selected and shoulder exercises below" width="300">
+<img src="docs/main-screen.png" alt="Main screen: a 3D body with trained muscles glowing green, workout buttons and today's new move" width="300">
 
 ## Run the frontend
 
@@ -30,17 +30,21 @@ python hello_sarvam.py
 
 ## What works
 
-- A three-question quiz: experience, days per week and goal
-- A front and back body map with 11 tappable muscle groups
-- Exercises picked by level and goal
-- A set-by-set workout that loads a plate for each finished exercise; eight plates is a new level
+- A 3D male or female muscle figure. Drag over it to light up muscles, tap one to see its exercises.
+- 88 exercises, each acted out by the figure. Working muscles glow green while stretched and orange while squeezed.
+- Ready-made routines that put new exercises first, and your own saved workouts.
+- A set-by-set workout with a rep counter, with a voice coach or visual only.
+- One new move to learn every day, a streak, levels, and trained muscles that glow for a week.
+- English and 10 Indian languages. Sarvam 105B translated the text.
 
-## Connecting the backend
+## What doesn't work yet
 
-Read [PROJECT.md](PROJECT.md) first. It has the API contract, who owns what and the rules for coding agents.
+The app makes no live Sarvam calls, because the backend doesn't exist yet. Until then the voice coach uses your phone's own voice, and "Ask the coach" says it can't answer.
 
-The frontend does not call Sarvam yet. Exercises come from a fixed list in `frontend/plan.js`.
+## Working on it
 
-- **Plan:** `planFor(profile, muscle)` is the one function to replace. It takes `{ level: 0-2, days: 2-5, goal: "strength" | "muscle" | "fitness" }` and a muscle name, and returns `[{ name, cue, sets, target }]`.
-- **Voice coach:** `renderSession()` in `frontend/app.js` runs at every set, so that is where Bulbul audio should play.
-- **API key:** keep it on the backend. Never put it in `frontend/`.
+Read [PROJECT.md](PROJECT.md) first. It has the API contract, how the 3D figure works, who owns what and the rules for coding agents. Keep the API key on the backend and never put it in `frontend/`.
+
+## Credits
+
+We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`).

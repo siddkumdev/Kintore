@@ -1,0 +1,398 @@
+"""Builds the Kintore figure and exports a rigged GLB plus muscle data.
+
+blender --background --python build.py -- male out_dir [preview.png]
+"""
+import json
+import os
+import sys
+
+import bpy
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from anatomy import CENTRE, PARENT, TAIL, muscles, skeleton
+
+args = sys.argv[sys.argv.index("--") + 1:]
+SEX, OUT = args[0], args[1]
+PREVIEW = args[2] if len(args) > 2 else None
+CELL = 0.0042
+FACES = 64000
+GROOVE = 0.0030
+BLEND = 0.018
+FLIP = np.array([-1.0, 1.0, 1.0])
+
+
+class Part:
+    def __init__(self, name, group, kind, pts, out, bones):
+        p = np.array(pts, float)
+        # Smooth the path and its thickness
+        n, dense = len(p), []
+        for i in range(n - 1):
+            a, b, c, d = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, n - 1)]
+            for t in np.linspace(0, 1, 9)[: 9 if i == n - 2 else 8]:
+                dense.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        q = np.array(dense)
+        q[:, 3:] = np.maximum(q[:, 3:], .0035)
+        self.name, self.group, self.kind, self.bones = name, group, kind, bones
+        self.p, self.r = q[:, :3], q[:, 3:]
+        tan = np.gradient(self.p, axis=0)
+        tan /= np.linalg.norm(tan, axis=1, keepdims=True)
+        o = np.array(out, float)
+        nrm = o - tan * (tan @ o)[:, None]
+        nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
+        self.tan, self.nrm, self.wid = tan, nrm, np.cross(tan, nrm)
+        seg = np.linalg.norm(np.diff(self.p, axis=0), axis=1)
+        self.s = np.concatenate([[0], np.cumsum(seg)])
+        self.round = self.r.max(axis=0).mean()
+
+    def eval(self, x, full=False):
+        """Signed distance (approximate) from points x to the muscle, and its fibre coordinates."""
+        best = np.full(len(x), np.inf)
+        idx, frac = np.zeros(len(x), int), np.zeros(len(x))
+        for i in range(len(self.p) - 1):
+            a, ab = self.p[i], self.p[i + 1] - self.p[i]
+            t = np.clip((x - a) @ ab / (ab @ ab), 0, 1)
+            dd = ((x - a - t[:, None] * ab) ** 2).sum(1)
+            m = dd < best
+            best[m], idx[m], frac[m] = dd[m], i, t[m]
+        mix = lambda arr: arr[idx] * (1 - frac)[:, None] + arr[idx + 1] * frac[:, None]
+        o, r = x - mix(self.p), mix(self.r)
+        w, n = (o * mix(self.wid)).sum(1), (o * mix(self.nrm)).sum(1)
+        l = np.sqrt(np.maximum((o * o).sum(1) - w * w - n * n, 0))
+        rl = r.min(1)
+        k0 = np.sqrt((w / r[:, 0]) ** 2 + (n / r[:, 1]) ** 2 + (l / rl) ** 2) + 1e-9
+        k1 = np.sqrt((w / r[:, 0] ** 2) ** 2 + (n / r[:, 1] ** 2) ** 2 + (l / rl ** 2) ** 2) + 1e-9
+        f = k0 * (k0 - 1) / k1
+        if not full:
+            return f
+        along = (self.s[idx] * (1 - frac) + self.s[idx + 1] * frac) / self.s[-1]
+        around = np.arctan2(w / r[:, 0], n / r[:, 1]) * self.round
+        return f, around, along
+
+
+def smooth_axis(a, axis):
+    b = a.copy()
+    s = [slice(None)] * 3
+    mid, lo, hi = list(s), list(s), list(s)
+    mid[axis], lo[axis], hi[axis] = slice(1, -1), slice(0, -2), slice(2, None)
+    b[tuple(mid)] = .5 * a[tuple(mid)] + .25 * (a[tuple(lo)] + a[tuple(hi)])
+    return b
+
+
+def surface_nets(F, origin):
+    """Vectorised surface nets: one vertex per cell the surface crosses."""
+    nx, ny, nz = F.shape
+    inside = F < 0
+    c = np.zeros((nx - 1, ny - 1, nz - 1), np.int8)
+    corners = [(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+    sl = lambda i, j, k: (slice(i, nx - 1 + i), slice(j, ny - 1 + j), slice(k, nz - 1 + k))
+    for q in corners:
+        c += inside[sl(*q)]
+    cells = np.argwhere((c > 0) & (c < 8))
+    index = np.full(c.shape, -1, np.int64)
+    index[tuple(cells.T)] = np.arange(len(cells))
+    vals = {q: F[tuple((cells + q).T)] for q in corners}
+    acc, cnt = np.zeros((len(cells), 3)), np.zeros(len(cells))
+    for a in corners:
+        for ax in range(3):
+            if a[ax]:
+                continue
+            b = tuple(1 if i == ax else v for i, v in enumerate(a))
+            va, vb = vals[a], vals[b]
+            m = (va < 0) != (vb < 0)
+            t = np.zeros(len(cells))
+            t[m] = va[m] / (va[m] - vb[m])
+            pos = np.tile(np.array(a, float), (len(cells), 1))
+            pos[:, ax] = t
+            acc[m] += pos[m]
+            cnt[m] += 1
+    verts = origin + (cells + acc / cnt[:, None]) * CELL
+    quads = []
+    for ax in range(3):
+        u, v = (ax + 1) % 3, (ax + 2) % 3
+        a = [slice(None)] * 3
+        b = [slice(None)] * 3
+        a[ax], b[ax] = slice(0, -1), slice(1, None)
+        A, B = inside[tuple(a)], inside[tuple(b)]
+        e = np.argwhere(A != B)
+        e = e[(e[:, u] > 0) & (e[:, v] > 0) & (e[:, u] < F.shape[u] - 1) & (e[:, v] < F.shape[v] - 1)]
+        def at(du, dv):
+            q = e.copy()
+            q[:, u] -= du
+            q[:, v] -= dv
+            return index[tuple(q.T)]
+        quad = np.stack([at(1, 1), at(0, 1), at(0, 0), at(1, 0)], 1)
+        flip = ~A[tuple(e.T)]
+        quad[flip] = quad[flip][:, ::-1]
+        quads.append(quad)
+    return verts, np.concatenate(quads)
+
+
+def body_field(parts):
+    """Union of all parts, pressed in wherever two different muscles meet."""
+    nx = int(np.ceil(.70 / CELL))
+    origin = np.array([-nx * CELL, -.02, -.20])
+    shape = (2 * nx + 1, int(1.86 / CELL), int(.44 / CELL))
+    d1 = np.full(shape, .05, np.float32)
+    d2 = np.full(shape, .05, np.float32)
+    g1 = np.zeros(shape, np.int16)
+    groups = {}
+    # Bones, head and hands melt into one shape first: grooves belong between muscles only
+    db = np.full(shape, .05, np.float32)
+    for part in sorted(parts, key=lambda q: q.kind == "muscle"):
+        pad = part.r.max() + .022
+        lo = np.maximum(((part.p.min(0) - pad - origin) / CELL).astype(int), 0)
+        hi = np.minimum(((part.p.max(0) + pad - origin) / CELL).astype(int) + 1, shape)
+        ax = [origin[i] + np.arange(lo[i], hi[i]) * CELL for i in range(3)]
+        pts = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
+        f = part.eval(pts).reshape(hi - lo).astype(np.float32)
+        gid = groups.setdefault(part.name, len(groups) + 1)
+        sides = [(slice(lo[0], hi[0]), f, gid)]
+        if part.kind != "centre":
+            sides.append((slice(shape[0] - hi[0], shape[0] - lo[0]), f[::-1], gid + 1000))
+        for sx, ff, g in sides:
+            box = (sx, slice(lo[1], hi[1]), slice(lo[2], hi[2]))
+            if part.kind != "muscle":
+                a = db[box]
+                k = .004 if part.name.startswith(("finger", "thumb")) else .030
+                h = np.maximum(k - np.abs(a - ff), 0) / k
+                a[:] = np.minimum(a, ff) - h * h * k * .25
+                continue
+            a, b, gg = d1[box], d2[box], g1[box]
+            first = ff < a
+            b[:] = np.where(first, a, np.minimum(b, ff))
+            a[:] = np.where(first, ff, a)
+            gg[:] = np.where(first, g, gg)
+    d2 = np.where(db < d1, d1, np.minimum(d2, db))
+    d1 = np.minimum(d1, db)
+    gap = d2 - d1
+    soft = np.maximum(BLEND - gap, 0) / BLEND
+    F = d1 - soft * soft * BLEND * .25 + (GROOVE + BLEND * .25) * np.exp(-(gap / .0046) ** 2)
+    for _ in range(1):
+        for ax in range(3):
+            F = smooth_axis(F, ax)
+    return F, origin
+
+
+def nearest(parts, x):
+    """Which part each point belongs to, with its fibre coordinates."""
+    best = np.full(len(x), np.inf)
+    who, uv = np.zeros(len(x), int), np.zeros((len(x), 2))
+    for i, (part, side) in enumerate(parts):
+        q = x * FLIP if side < 0 else x
+        m = np.where((np.abs(q - np.clip(q, part.p.min(0) - part.r.max() - .03, part.p.max(0) + part.r.max() + .03)) < 1e-9).all(1))[0]
+        if not len(m):
+            continue
+        f = part.eval(q[m])
+        k = m[f < best[m]]
+        if len(k):
+            fk, u, v = part.eval(q[k], True)
+            best[k], who[k], uv[k] = fk, i, np.stack([u, v], 1)
+    return who, uv
+
+
+def seg_dist(x, a, b):
+    ab = b - a
+    t = np.clip((x - a) @ ab / (ab @ ab), 0, 1)
+    return np.linalg.norm(x - a - t[:, None] * ab, axis=1)
+
+
+def main():
+    J = skeleton(SEX)
+    left = [Part(*m) for m in muscles(SEX)]
+    F, origin = body_field(left)
+    verts, quads = surface_nets(F, origin)
+    del F
+    print(f"raw mesh {len(verts)} verts")
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    to_b = lambda p: np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1)  # Y up to Blender's Z up
+    from_b = lambda p: np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1)
+    me = bpy.data.meshes.new("raw")
+    me.from_pydata(to_b(verts).tolist(), [], quads.tolist())
+    ob = bpy.data.objects.new("raw", me)
+    bpy.context.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    # Drop anything not attached to the body
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    s = ob.modifiers.new("s", "SMOOTH")
+    s.factor, s.iterations = .5, 2
+    dm = ob.modifiers.new("d", "DECIMATE")
+    dm.ratio = FACES / (len(quads) * 2)
+    dm.use_symmetry, dm.symmetry_axis = True, "X"
+    tr = ob.modifiers.new("t", "TRIANGULATE")
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    n = len(me.vertices)
+    co = np.empty(n * 3)
+    me.vertices.foreach_get("co", co)
+    x = from_b(co.reshape(-1, 3))
+    nor = np.empty(n * 3)
+    me.vertices.foreach_get("normal", nor)
+    nor = nor.reshape(-1, 3)
+    tri = np.empty(len(me.polygons) * 3, int)
+    me.polygons.foreach_get("vertices", tri)
+    tri = tri.reshape(-1, 3)
+    print(f"mesh {n} verts {len(tri)} tris")
+
+    parts = []
+    for p in left:
+        parts.append((p, 1))
+        if p.kind != "centre":
+            parts.append((p, -1))
+
+    # Bone weights: near bones win, only bones the muscle crosses count, then blended so joints bend softly
+    names = CENTRE + [f"{b}_{s}" for b in PARENT if b not in CENTRE for s in "lr"]
+    bid = {b: i for i, b in enumerate(names)}
+    side = lambda p, s: p * FLIP if s == "r" else p
+
+    def full(b, s):
+        return b if b in CENTRE else f"{b}_{'l' if s > 0 else 'r'}"
+
+    segs = {}
+    for b in names:
+        base, _, s = b.partition("_")
+        a, c = side(J[base], s), side(J[TAIL[base]], s)
+        if base == "hips":
+            a, c = np.array([-.07, .965, -.01]), np.array([.07, .965, -.01])
+        segs[b] = (a, c)
+    who, _ = nearest(parts, x)
+    Wt = np.zeros((n, len(names)))
+    for i, (p, s) in enumerate(parts):
+        m = np.where(who == i)[0]
+        if not len(m):
+            continue
+        for b in p.bones:
+            opts = [full(b, 1), full(b, -1)] if p.kind == "centre" and b not in CENTRE else [full(b, s)]
+            for bone in opts:
+                Wt[m, bid[bone]] = 1 / (seg_dist(x[m], *segs[bone]) + .004) ** 5
+    Wt /= Wt.sum(1, keepdims=True)
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    deg = np.bincount(e[:, 0], minlength=n)[:, None]
+    for _ in range(14):
+        acc = np.zeros_like(Wt)
+        np.add.at(acc, e[:, 0], Wt[e[:, 1]])
+        Wt = .4 * Wt + .6 * acc / np.maximum(deg, 1)
+    top = np.argsort(-Wt, 1)[:, 4:]
+    np.put_along_axis(Wt, top, 0, 1)
+    Wt /= Wt.sum(1, keepdims=True)
+
+    # Give every muscle its own vertices, so fibre coordinates never blend across a groove
+    fw, _ = nearest(parts, x[tri].mean(1))
+    key = tri.reshape(-1) * 1000 + np.repeat(fw, 3)
+    uniq, inv = np.unique(key, return_inverse=True)
+    src, own = uniq // 1000, uniq % 1000
+    X, N, W4 = x[src], nor[src], Wt[src]
+    uv = np.zeros((len(uniq), 2))
+    for i, (p, s) in enumerate(parts):
+        m = own == i
+        if m.any():
+            _, u, v = p.eval(X[m] * FLIP if s < 0 else X[m], True)
+            uv[m] = np.stack([u, v], 1)
+
+    out = bpy.data.meshes.new("figure")
+    out.from_pydata(to_b(X).tolist(), [], inv.reshape(-1, 3).tolist())
+    out.polygons.foreach_set("use_smooth", np.ones(len(tri), bool))
+    layer = out.uv_layers.new(name="fibre")
+    # Metres around the muscle are scaled up so they survive compression
+    luv = np.stack([uv[inv, 0] * 10, 1 - uv[inv, 1]], 1)
+    layer.data.foreach_set("uv", luv.astype(np.float32).ravel())
+    at = out.attributes.new("_PART", "FLOAT", "POINT")
+    at.data.foreach_set("value", own.astype(np.float32))
+    out.normals_split_custom_set_from_vertices(N.tolist())
+    fig = bpy.data.objects.new("figure", out)
+    bpy.context.collection.objects.link(fig)
+    bpy.data.objects.remove(ob)
+
+    arm = bpy.data.armatures.new("rig")
+    rig = bpy.data.objects.new("rig", arm)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b in names:
+        base, _, s = b.partition("_")
+        eb = arm.edit_bones.new(b)
+        eb.head = to_b(side(J[base], s)[None])[0]
+        eb.tail = to_b(side(J[TAIL[base]], s)[None])[0]
+    for b in names:
+        base, _, s = b.partition("_")
+        par = PARENT[base]
+        if par:
+            arm.edit_bones[b].parent = arm.edit_bones[par if par in CENTRE else f"{par}_{s}"]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for b in names:
+        g = fig.vertex_groups.new(name=b)
+        w = W4[:, bid[b]]
+        for i in np.where(w > .002)[0]:
+            g.add([int(i)], float(w[i]), "REPLACE")
+    fig.parent = rig
+    fig.modifiers.new("rig", "ARMATURE").object = rig
+
+    os.makedirs(OUT, exist_ok=True)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(
+        filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), f"kintore-{SEX}.glb"), export_format="GLB", export_yup=True, export_attributes=True,
+        export_materials="NONE", export_skins=True, export_animations=False, export_normals=True)
+
+    # The app's own format: 24 bytes per vertex, no loader needed
+    lo, hi = X.min(0), X.max(0)
+    q = np.zeros(len(X), np.dtype([("p", "<u2", 3), ("part", "<u2"), ("n", "i1", 4), ("uv", "<i2", 2), ("j", "u1", 4), ("w", "u1", 4)]))
+    q["p"] = np.round((X - lo) / (hi - lo) * 65535)
+    q["part"] = own
+    q["n"][:, :3] = np.round(from_b(N) * 127)
+    q["uv"] = np.round(np.clip(uv / [.16, 1], -1, 1) * 32767)
+    order = np.argsort(-W4, 1)[:, :4]
+    ww = np.round(np.take_along_axis(W4, order, 1) * 255).astype(int)
+    ww[:, 0] += 255 - ww.sum(1)
+    q["j"], q["w"] = order, ww
+    assert len(X) < 65536
+    with open(os.path.join(OUT, f"{SEX}.bin"), "wb") as fh:
+        fh.write(q.tobytes())
+        fh.write(inv.astype("<u2").tobytes())
+
+    data = []
+    for p, s in parts:
+        end = lambda i: (p.p[i] * (FLIP if s < 0 else 1)).round(4).tolist()
+        # The bone each end moves with, used to measure the muscle's length in any pose
+        near = lambda i: min((full(b, s) for b in p.bones), key=lambda b: seg_dist(np.array([end(i)]), *segs[b])[0])
+        data.append({"name": p.name, "group": p.group, "side": "" if p.kind == "centre" else "l" if s > 0 else "r",
+                     "path": [end(i) for i in np.linspace(0, len(p.p) - 1, 4).astype(int)],
+                     "bones": [near(i) for i in np.linspace(0, len(p.p) - 1, 4).astype(int)]})
+    joints = {b: side(J[b.partition("_")[0]], b.partition("_")[2]).round(5).tolist() for b in names}
+    tips = {f"{t}_{s}": side(J[t], s).round(5).tolist() for t in ("fingersTip", "toesTip") for s in "lr"}
+    parent = {b: (lambda q: None if q is None else q if q in CENTRE else f"{q}_{b[-1]}")(PARENT[b.partition("_")[0]]) for b in names}
+    json.dump({"verts": len(X), "tris": len(tri), "min": lo.round(5).tolist(), "size": (hi - lo).round(5).tolist(), "bones": names, "parts": data, "joints": joints, "tips": tips, "parent": parent}, open(os.path.join(OUT, f"{SEX}.json"), "w"), separators=(",", ":"))
+    print("size", os.path.getsize(os.path.join(OUT, f"{SEX}.bin")) // 1024, "KB")
+    if PREVIEW:
+        preview(fig, own, parts)
+
+
+def preview(fig, own, parts):
+    col = fig.data.color_attributes.new("c", "BYTE_COLOR", "POINT")
+    groups = sorted({p.group for p, _ in parts})
+    pal = {g: np.array([.45 + .4 * np.sin(i * 2.4), .45 + .4 * np.sin(i * 2.4 + 2), .45 + .4 * np.sin(i * 2.4 + 4), 1]) for i, g in enumerate(groups)}
+    pal["body"] = np.array([.62, .62, .62, 1])
+    cc = np.array([pal[p.group] for p, _ in parts])[own]
+    col.data.foreach_set("color", cc.astype(np.float32).ravel())
+    sc = bpy.context.scene
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sh = sc.display.shading
+    sh.light, sh.color_type, sh.show_cavity, sh.cavity_type = "STUDIO", "VERTEX", True, "BOTH"
+    sc.render.resolution_x, sc.render.resolution_y = 900, 1100
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.data.type, cam.data.ortho_scale = "ORTHO", 1.95
+    bpy.context.collection.objects.link(cam)
+    sc.camera = cam
+    for name, a in (("front", 0), ("back", 180), ("side", 90), ("quarter", 35)):
+        r = np.radians(a)
+        cam.location = (5 * np.sin(r), -5 * np.cos(r), .9)
+        cam.rotation_euler = (np.pi / 2, 0, r)
+        sc.render.filepath = PREVIEW.replace(".png", f"_{name}.png")
+        bpy.ops.render.render(write_still=True)
+
+
+main()

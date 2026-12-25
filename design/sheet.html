@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Exercise sheet</title>
+<style>body{margin:0;background:#0b0d0b;color:#f1f5ee;font:13px sans-serif}#g{display:grid;grid-template-columns:repeat(6,1fr)}figure{margin:0;border:1px solid #222}img{width:100%;display:block}figcaption{padding:2px 6px}canvas{position:fixed;left:-9999px;width:560px;height:480px}</style>
+<div id="g"></div><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"/frontend/vendor/three.module.min.js"}}</script>
+<script type="module">
+import { Stage } from "/frontend/stage.js"; import { LIST } from "/frontend/exercises.js";
+const q=new URLSearchParams(location.search), of=window.fetch; window.fetch=(u,...a)=>of(String(u).startsWith("models/")?"/frontend/"+u:u,...a);
+const s=new Stage(document.getElementById("c"),{body:"#3a433b",muscle:"#77847a",neon:"#b4ff2b",peak:"#ff6a2b"});
+await s.load(q.get("sex")||"male");
+const ids=q.get("ids")?.split(","), list=ids?LIST.filter(x=>ids.includes(x.id)):LIST.slice(+q.get("from")||0,+q.get("to")||99);
+if(q.get("home")){for(const y of [0,40,90,180]){s.setExercise(null);s.goal.yaw=y;s.goal.dist=+q.get("dist")||4.6;s.light(Object.fromEntries(q.get("home").split(",").map(g=>[g,1])));for(let i=0;i<60;i++)s.frame(.1);shot("home "+y)}}
+else for(const x of list){s.setExercise(x);for(const t of (q.get("t")||"0,0.24,0.48").split(",")){s.clock=+t;for(let i=0;i<60;i++)s.frame(.1);shot(x.id+" "+t)}}
+function shot(n){s.renderer.render(s.scene,s.camera);const f=document.createElement("figure");f.innerHTML=`<img src="${s.canvas.toDataURL("image/jpeg",.85)}"><figcaption>${n}</figcaption>`;document.getElementById("g").append(f)}
+document.title="done";
+</script>

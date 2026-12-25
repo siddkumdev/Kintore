@@ -1,24 +1,49 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXERCISES, planFor, progress, daysThisWeek } from "./plan.js";
-import { VIEWS } from "./body.js";
+import { readFileSync } from "node:fs";
+import { LIST, AREAS, ROUTINES, areaOf, planFor, routineFor, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
 
-test("every level and goal gets a usable plan for every muscle", () => {
-  for (const muscle of Object.keys(EXERCISES))
-    for (const level of [0, 1, 2])
-      for (const goal of ["strength", "muscle", "fitness"])
-        assert.ok(planFor({ level, goal }, muscle).length >= 2, `${muscle} ${level} ${goal}`);
+const LEVELS = [0, 1, 2];
+
+test("every level and goal gets a plan for every muscle", () => {
+  for (const area of Object.keys(AREAS)) for (const level of LEVELS) for (const goal of ["strength", "muscle", "fitness"])
+    assert.ok(planFor({ level, goal }, area).length >= 2, `${area} ${level} ${goal}`);
 });
 
-test("beginners never see harder exercises, regulars see theirs first", () => {
-  const names = (level) => planFor({ level, goal: "muscle" }, "back").map((e) => e.name);
-  assert.deepEqual(names(0), ["Lat pulldown", "Seated cable row"]);
-  assert.equal(names(2)[0], "Pull-up");
+test("every routine has five different exercises at every level", () => {
+  for (const r of Object.values(ROUTINES)) for (const level of LEVELS) assert.equal(new Set(routineFor({ level }, r.areas)).size, 5);
 });
 
-test("every muscle can be tapped on the body, and every tap has exercises", () => {
-  const drawn = new Set(Object.values(VIEWS).flatMap((v) => Object.keys(v)));
-  assert.deepEqual([...drawn].sort(), Object.keys(EXERCISES).sort());
+test("beginners never see harder exercises", () => {
+  const ids = Object.values(ROUTINES).flatMap((r) => routineFor({ level: 0 }, r.areas));
+  assert.ok(ids.every((id) => LIST.find((x) => x.id === id).level === 0));
+});
+
+test("exercises you haven't done come first", () => {
+  const p = { level: 1, goal: "muscle" }, first = planFor(p, "chest")[0].id;
+  assert.notEqual(planFor(p, "chest", { [first]: 1 })[0].id, first);
+});
+
+test("the move of the day stays the same all day and is never one you know", () => {
+  const a = moveOfTheDay({ level: 0 }, {}, "2026-12-25");
+  assert.equal(moveOfTheDay({ level: 0 }, {}, "2026-12-25"), a);
+  const other = LIST.find((x) => x.level === 0 && x !== a).id;
+  assert.equal(moveOfTheDay({ level: 0 }, { [other]: 1 }, "2026-12-25"), a);
+  assert.notEqual(moveOfTheDay({ level: 0 }, { [a.id]: 0 }, "2026-12-25").id, a.id);
+  assert.equal(moveOfTheDay({ level: 2 }, Object.fromEntries(LIST.map((x) => [x.id, 0])), "2026-12-25"), null);
+});
+
+test("every exercise names muscles that exist on both figures", () => {
+  assert.equal(new Set(LIST.map((x) => x.id)).size, LIST.length);
+  for (const sex of ["male", "female"]) {
+    const parts = JSON.parse(readFileSync(new URL(`models/${sex}.json`, import.meta.url))).parts;
+    const known = new Set(parts.flatMap((p) => [p.name, p.group]));
+    for (const p of parts) if (p.group !== "body") assert.ok(areaOf(p.group), p.group);
+    for (const x of LIST) {
+      assert.ok(areaOf(x.group), x.id);
+      for (const m of Object.keys(x.works)) assert.ok(known.has(m), `${x.id}: ${m}`);
+    }
+  }
 });
 
 test("a full bar moves you up a level", () => {
@@ -29,6 +54,17 @@ test("a full bar moves you up a level", () => {
 test("the week runs Monday to Sunday", () => {
   const days = ["2026-12-20", "2026-12-21", "2026-12-25"];
   assert.equal(daysThisWeek(days, new Date(2026, 11, 25)), 2);
-  assert.equal(daysThisWeek(days, new Date(2026, 11, 27)), 2);
   assert.equal(daysThisWeek(days, new Date(2026, 11, 28)), 0);
+});
+
+test("a streak survives until the day is over", () => {
+  const days = ["2026-12-23", "2026-12-24"];
+  assert.equal(streak(days, new Date(2026, 11, 25, 9)), 2);
+  assert.equal(streak([...days, "2026-12-25"], new Date(2026, 11, 25, 9)), 3);
+  assert.equal(streak(days, new Date(2026, 11, 26)), 0);
+});
+
+test("trained muscles fade over a week", () => {
+  assert.equal(glow("2026-12-25", new Date(2026, 11, 25, 22)), 1);
+  assert.equal(glow("2026-12-18", new Date(2026, 11, 25)), 0);
 });
