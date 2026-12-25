@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gym Coach</title>
+  <meta name="description" content="Tap a muscle and get exercises that suit your level.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="stats">
+      <strong id="level"></strong>
+      <span id="week"></span>
+      <button id="edit" class="link">Edit my answers</button>
+    </div>
+    <div id="bar" role="img"></div>
+  </header>
+
+  <main>
+    <section class="figure" aria-label="Pick a muscle">
+      <svg id="body" viewBox="28 4 144 370"></svg>
+      <button id="flip"></button>
+    </section>
+
+    <section class="plan">
+      <label for="muscle">Today you're training</label>
+      <select id="muscle"></select>
+      <ol id="exercises"></ol>
+    </section>
+  </main>
+
+  <footer><button id="start" class="primary">Start workout</button></footer>
+
+  <dialog id="quiz" aria-labelledby="quiz-title">
+    <form method="dialog">
+      <h1 id="quiz-title">Three quick questions</h1>
+      <fieldset>
+        <legend>How long have you been training?</legend>
+        <label><input type="radio" name="level" value="0" required> I'm new</label>
+        <label><input type="radio" name="level" value="1"> Under a year</label>
+        <label><input type="radio" name="level" value="2"> A year or more</label>
+      </fieldset>
+      <fieldset>
+        <legend>How many days a week?</legend>
+        <label><input type="radio" name="days" value="2" required> 2</label>
+        <label><input type="radio" name="days" value="3"> 3</label>
+        <label><input type="radio" name="days" value="4"> 4</label>
+        <label><input type="radio" name="days" value="5"> 5</label>
+      </fieldset>
+      <fieldset>
+        <legend>What do you want most?</legend>
+        <label><input type="radio" name="goal" value="strength" required> Get stronger</label>
+        <label><input type="radio" name="goal" value="muscle"> Build muscle</label>
+        <label><input type="radio" name="goal" value="fitness"> Get fitter</label>
+      </fieldset>
+      <button class="primary" value="save">Show my exercises</button>
+    </form>
+  </dialog>
+
+  <dialog id="session" aria-labelledby="session-name">
+    <p id="session-step"></p>
+    <h1 id="session-name"></h1>
+    <p id="session-cue"></p>
+    <p id="session-target" aria-live="polite"></p>
+    <button id="session-next" class="primary"></button>
+    <button id="session-end" class="link">End workout</button>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
