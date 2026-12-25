@@ -24,7 +24,6 @@ Agreed, but not built:
 
 These are still open, so ask before building them:
 
-- Onboarding steps. Today it is one screen of four questions.
 - The coach's personality.
 - More game features beyond the ones in "Current state".
 
@@ -63,7 +62,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Current state
 
-- **Works:** setup questions, 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
+- **Works:** onboarding (language, then four questions that the 3D body acts out, then a first move to learn), 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
 - **Works without Sarvam for now:** the voice coach uses the phone's own voice, which may not speak every language.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
 - **Scan a machine:** works on this computer through `server.py`. Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.

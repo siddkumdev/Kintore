@@ -30,6 +30,7 @@ node --test
 
 - A 3D male or female muscle figure. Drag over it to light up muscles, tap one to see its exercises.
 - 88 exercises, each acted out by the figure. Working muscles glow green while stretched and orange while squeezed.
+- Onboarding in your own language: four quick questions, and the 3D body acts out each answer.
 - Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into particles that rebuild it in 3D, with the figure showing you how to use it.
 - Ready-made routines that put new exercises first, and your own saved workouts.
 - A set-by-set workout with a rep counter, with a voice coach or visual only.

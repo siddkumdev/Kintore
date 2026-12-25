@@ -121,6 +121,7 @@ export class Stage {
   }
 
   async load(sex) {
+    this.sex = sex;
     if (!this.models[sex]) {
       const [info, buf] = await Promise.all([
         fetch(`models/${sex}.json`).then((r) => r.json()), fetch(`models/${sex}.bin`).then((r) => r.arrayBuffer())]);
@@ -142,6 +143,8 @@ export class Stage {
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, n * 24, info.tris * 3), 1));
       this.models[sex] = { info, g, rig: new Rig(info) };
     }
+    // Someone may have picked the other body while this one was loading
+    if (this.sex !== sex) return;
     const { info, g, rig } = this.models[sex];
     this.info = info;
     this.rig = rig;
