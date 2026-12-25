@@ -20,6 +20,39 @@ export const DEFAULT_PROFILE = { body: "male", level: 0, days: 3, goal: "fitness
 
 export const dose = (x, goal) => ({ ...SCHEME[goal], ...(x.hold && { reps: 0, secs: x.hold }) });
 
+// What to aim for in a set. One rep (or 5 seconds) more than last time, up to 5 steps over the plan.
+// After that, weighted exercises start over with a little more weight.
+export function aim(x, dose, last) {
+  const secs = !!dose.secs, base = secs ? dose.secs : dose.reps, step = secs ? 5 : 1, top = base + 5 * step;
+  const heavier = last >= top && /Barbell|Dumbbell|Kettlebell|Machine|Cable|Plate/.test(x.gear);
+  const goal = !last || heavier ? base : Math.min(Math.max(last + step, base), top);
+  return { goal, secs, heavier, ghost: last > 0 && last < goal ? last : 0 };
+}
+
+export const REST = { strength: 90, muscle: 60, fitness: 45 };
+
+// Rank of a muscle, by how many times its exercises were finished
+export const RANKS = [["Unranked", 0], ["Bronze", 1], ["Silver", 5], ["Gold", 15], ["Titan", 30]];
+export function rankOf(area, learned) {
+  const have = Object.entries(learned).reduce((n, [id, times]) => n + (BY_ID[id] && areaOf(BY_ID[id].group) === area ? times : 0), 0);
+  const index = RANKS.findLastIndex(([, need]) => have >= need);
+  return { index, name: RANKS[index][0], have, next: RANKS[index + 1] ?? null };
+}
+
+// Turns the backend's plans, one list per muscle, into a workout. Drops anything the app can't show or that is too hard.
+// Null if too little is left.
+export function fromPlans(lists, { level }) {
+  const ids = [], doses = {};
+  for (let i = 0; i < 3; i++) for (const list of lists) {
+    const e = Array.isArray(list) ? list[i] : null, x = e && BY_ID[e.id], [, n, unit] = /^(\d+) (reps|sec)$/.exec(e?.target) ?? [];
+    if (!x || x.level > level || ids.includes(x.id) || ids.length >= 5) continue;
+    ids.push(x.id);
+    const count = +n, ok = Number.isInteger(e.sets) && e.sets >= 1 && e.sets <= 6 && (unit === "sec" ? !!x.hold && count >= 5 && count <= 120 : unit === "reps" && !x.hold && count >= 1 && count <= 30);
+    if (ok) doses[x.id] = { sets: e.sets, ...(unit === "sec" ? { reps: 0, secs: count } : { reps: count }) };
+  }
+  return ids.length >= 3 ? { ids, doses } : null;
+}
+
 // Exercises for one muscle that suit the user, the ones they haven't done yet first
 export const forArea = ({ level }, area, done = {}) =>
   LIST.filter((x) => areaOf(x.group) === area && x.level <= level)

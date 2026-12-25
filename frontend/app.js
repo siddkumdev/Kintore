@@ -1,4 +1,4 @@
-import { LIST, BY_ID, AREAS, ROUTINES, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, AREAS, ROUTINES, RANKS, REST, aim, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
 import { LANGUAGES, setLanguage, t } from "./lang.js";
 import { speak, hush } from "./voice.js";
 import { Stage } from "./stage.js";
@@ -37,7 +37,8 @@ if (location.hash === "#debug") window.stage = stage;
 const go = (path) => { location.hash = `#/${path}`; };
 const link = (path, body, cls = "") => `<a href="#/${path}" class="${cls}">${body}</a>`;
 const row = (x, extra = "") => html`<b>${t(x.name)}${isNew(x.id) ? `<em>${t("New")}</em>` : ""}</b><small>${t(x.gear)}${extra}</small>`;
-const amount = (x) => { const d = dose(x, me().goal); return `${d.sets} × ${d.secs ? t("{n} sec", { n: d.secs }) : t("{n} reps", { n: d.reps })}`; };
+const doseOf = (x, r = routine) => r.doses?.[x.id] ?? dose(x, me().goal);
+const amount = (x, r) => { const d = doseOf(x, r); return `${d.sets} × ${d.secs ? t("{n} sec", { n: d.secs }) : t("{n} reps", { n: d.reps })}`; };
 
 function learn(id) {
   if (isNew(id)) { state.learned[id] = 0; state.learnedOn = today(); markToday(); save(); }
@@ -58,6 +59,11 @@ function litMuscles(picked) {
 const bar = () => {
   const { level, loaded } = progress(state.plates);
   return html`<span class="plates" role="img" aria-label="${t("{n} of {of} plates to the next level", { n: loaded, of: PLATES_PER_BAR })}">${Array.from({ length: PLATES_PER_BAR }, (_, i) => `<i class="${i < loaded ? "on" : ""}"></i>`).join("")}</span><b>${t("Level {n}", { n: level })}</b>`;
+};
+const ranks = () => Object.fromEntries(Object.keys(AREAS).map((a) => [a, rankOf(a, state.learned).index]));
+const rankLine = (area) => {
+  const { index, name, have, next } = rankOf(area, state.learned);
+  return html`<div class="rank"><span class="pips" aria-hidden="true">${RANKS.slice(1).map((_, i) => `<i class="${i < index ? "on" : ""}"></i>`).join("")}</span><b>${t(name)}</b>${next ? `<small>${t("{n} more to reach {rank}", { n: next[1] - have, rank: t(next[0]) })}</small>` : ""}</div>`;
 };
 const heading = (title, back = "") => html`${link(back, `${icon("back")}<span class="sr">${t("Go back")}</span>`, "round")}<h1>${title}</h1>`;
 
@@ -86,7 +92,7 @@ const SCREENS = {
     figure(null, { yaw, tilt: 4, dist: 2.5, look: [0, y, 0] });
     stage.light(litMuscles(area));
     const list = forArea(me(), area, state.learned);
-    return { top: heading(t(AREA_NAMES[area])), panel: html`<ul class="list">${list.map((x) => `<li>${link(`learn/${x.id}`, row(x))}</li>`).join("")}</ul>` };
+    return { top: heading(t(AREA_NAMES[area])), panel: html`${rankLine(area)}<ul class="list">${list.map((x) => `<li>${link(`learn/${x.id}`, row(x))}</li>`).join("")}</ul>` };
   },
 
   learn(id) {
@@ -156,14 +162,18 @@ const SCREENS = {
     };
   },
 
-  mode(key) {
+  async mode(key) {
     const mine = key?.startsWith("my-") && state.routines[+key.slice(3)], preset = ROUTINES[key];
     if (!mine && !preset) return go("start");
-    routine = mine ? { ...mine } : { name: t(preset.name), ids: routineFor(me(), preset.areas, state.learned) };
-    const begin = (voice) => () => { run = { voice, at: 0, set: 1, fresh: 0, resting: false }; go("train"); };
+    const r = mine ? { ...mine } : { name: t(preset.name), ...((await coachPlan(key, preset)) ?? { ids: routineFor(me(), preset.areas, state.learned) }) };
+    const begin = (voice) => () => {
+      routine = r;
+      run = { voice, at: 0, set: 1, count: 0, sets: [], fresh: 0, beaten: 0, restEnd: 0, ranks: ranks() };
+      go("train");
+    };
     return {
-      figure: false, top: heading(esc(routine.name), "start"),
-      panel: html`<ul class="list">${routine.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id])}`)}</li>`).join("")}</ul>
+      figure: false, top: heading(esc(r.name), "start"),
+      panel: html`${r.doses ? `<p class="note">${t("Picked for you by your AI coach")}</p>` : ""}<ul class="list">${r.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id], r)}`)}</li>`).join("")}</ul>
         <div class="stack"><button class="main" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
         ${mine ? `<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : ""}</div>`,
       do: { voice: begin(true), visual: begin(false), remove: () => { state.routines.splice(+key.slice(3), 1); save(); go("start"); } },
@@ -172,17 +182,31 @@ const SCREENS = {
 
   train() {
     if (!run) return go("start");
-    const x = BY_ID[routine.ids[run.at]], d = dose(x, me().goal);
+    const x = BY_ID[routine.ids[run.at]], d = doseOf(x), last = state.last?.[x.id]?.[run.set - 1], rest = run.restEnd > 0;
+    const a = (run.aim = aim(x, d, last)), units = (n) => t(a.secs ? "{n} sec" : "{n} reps", { n });
     if (stage.exercise !== x) figure(x);
-    run.reps = 0;
-    run.time = 0;
+    stage.setGhost(!rest && a.ghost > 0);
+    run.count = run.time = 0;
     stage.playing = true;
     stage.clock = 0;
-    if (run.voice) speak([run.set === 1 && t(x.name), `${t("Set")} ${run.set}`, t(x.cues[(run.set - 1) % x.cues.length])].filter(Boolean).join(". "), `${state.language}-IN`);
+    const top = html`${heading(t(rest ? "Rest" : x.name), "start")}<small>${run.at + 1}/${routine.ids.length}</small>`, set = `${t("Set")} ${run.set}/${d.sets}`;
+    if (rest) return {
+      top,
+      panel: html`<div class="count"><b id="count"></b><span>${t("{n} sec", { n: "" })}</span></div>
+        <p class="cue"><small>${t("Next")}</small><br>${t(x.name)}, ${set}</p>
+        <div class="did"><span>${t("You did")}</span><button data-do="less" aria-label="${t("One less")}">−</button><b id="did" aria-live="polite">${did()}</b><button data-do="plus" aria-label="${t("One more")}">+</button></div>
+        <div class="pair"><button data-do="more">${t("Add 15 sec")}</button><button class="main" data-do="skip">${t("Skip rest")}</button></div>`,
+      do: {
+        more: () => (run.restEnd += 15000), skip: endRest,
+        less: () => fixCount(-1), plus: () => fixCount(1),
+      },
+    };
+    const cue = t(x.cues[(run.set - 1) % x.cues.length]), nudge = a.heavier ? t("Add a little weight this time.") : a.ghost ? t("Last time: {n}. Beat your ghost.", { n: units(a.ghost) }) : "";
+    if (run.voice) speak([run.set === 1 && t(x.name), `${t("Set")} ${run.set}`, nudge, cue].filter(Boolean).join(". "), `${state.language}-IN`);
     return {
-      top: html`${heading(t(x.name), "start")}<small>${run.at + 1}/${routine.ids.length}</small>`,
-      panel: html`<div class="count"><b id="count">0</b><span>/ ${d.secs ? t("{n} sec", { n: d.secs }) : t("{n} reps", { n: d.reps })}</span><small>${t("Set")} ${run.set}/${d.sets}</small></div>
-        <p class="cue">${t(x.cues[(run.set - 1) % x.cues.length])}</p>
+      top,
+      panel: html`<div class="count"><b id="count">0</b><span>/ ${units(a.goal)}</span><small>${set}</small></div>
+        <p class="cue">${nudge ? `<strong id="nudge">${nudge}</strong><br>` : ""}${cue}</p>
         <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="next">${t("Set done")}</button></div>`,
       do: { ask: () => ask(x), next: () => nextSet(x, d) },
     };
@@ -190,7 +214,8 @@ const SCREENS = {
 
   done() {
     if (!run) return go("");
-    const areas = [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))], { fresh } = run, count = routine.ids.length;
+    const areas = [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))], { fresh, beaten } = run, count = routine.ids.length;
+    const now = ranks(), up = areas.filter((a) => now[a] > run.ranks[a]);
     run = null;
     figure(null, { yaw: 0, tilt: 4, dist: 3.6, look: [0, 0.93, 0] });
     // Trained muscles light up one after another while the body turns
@@ -200,7 +225,7 @@ const SCREENS = {
     if (count) speakIf(t("Workout done. Well done."));
     return {
       top: html`<h1>${t("Workout done")}</h1>`,
-      panel: html`<div class="level big">${bar()}</div><p>${t("{n} exercises finished. {m} were new to you.", { n: count, m: fresh })}</p><p>${t("{n} of {of} days this week", { n: daysThisWeek(state.trainedDays ?? []), of: me().days })}</p><a href="#/" class="button main">${t("See my body")}</a>`,
+      panel: html`<div class="level big">${bar()}</div>${up.map((a) => `<p class="up">${t("{muscle} reached {rank}", { muscle: t(AREA_NAMES[a]), rank: t(RANKS[now[a]][0]) })}</p>`).join("")}<p>${t("Exercises finished: {n}. New to you: {m}.", { n: count, m: fresh })}${beaten ? ` ${t("Ghost beaten: {n} sets.", { n: beaten })}` : ""}</p><p>${t("{n} of {of} days this week", { n: daysThisWeek(state.trainedDays ?? []), of: me().days })}</p><a href="#/" class="button main">${t("See my body")}</a>`,
     };
   },
 
@@ -267,9 +292,12 @@ function figure(x, view) {
 }
 
 function nextSet(x, d) {
+  run.sets[run.set - 1] = run.count;
+  run.prev = { sets: run.sets, i: run.set - 1, secs: run.aim.secs };
   if (run.set++ >= d.sets) {
     if (!state.learned[x.id]) run.fresh++;
     state.learned[x.id] = (state.learned[x.id] ?? 0) + 1;
+    state.last = { ...state.last, [x.id]: run.sets };
     state.lit[areaOf(x.group)] = today();
     state.trainedDays = [...new Set([...(state.trainedDays ?? []), today()])];
     state.plates++;
@@ -277,26 +305,83 @@ function nextSet(x, d) {
     markToday();
     save();
     run.set = 1;
+    run.sets = [];
     run.at++;
     navigator.vibrate?.(40);
   }
-  if (run.at >= routine.ids.length) go("done");
-  else render();
+  if (run.at >= routine.ids.length) return go("done");
+  run.restEnd = Date.now() + REST[me().goal] * 1000;
+  if (run.voice) speak(t("Rest"), `${state.language}-IN`);
+  render();
 }
 
-stage.onRep = () => {
-  if (!run || location.hash !== "#/train") return;
-  const d = dose(stage.exercise, me().goal);
-  if (d.secs || run.reps >= d.reps) return;
-  $("#count").textContent = ++run.reps;
-  if (run.reps === d.reps) finishSet();
-  else if (run.voice) speak(String(run.reps), `${state.language}-IN`);
-};
-function finishSet() {
-  stage.playing = false;
-  $("[data-do=next]").classList.add("ready");
+// The app counts the figure's reps, so people can correct what they really did in the last set
+const did = () => t(run.prev.secs ? "{n} sec" : "{n} reps", { n: run.prev.sets[run.prev.i] });
+function fixCount(by) {
+  const { sets, i, secs } = run.prev;
+  sets[i] = Math.min(Math.max(sets[i] + by * (secs ? 5 : 1), 0), secs ? 600 : 100);
+  $("#did").textContent = did();
+  save();
+}
+
+function endRest() {
+  run.restEnd = 0;
   navigator.vibrate?.(60);
-  if (run.voice) speak(t("Set done. Rest."), `${state.language}-IN`);
+  render();
+}
+
+// One more rep, or one more second of a timed exercise
+function count() {
+  const { goal, ghost, secs } = run.aim;
+  $("#count").textContent = ++run.count;
+  if (ghost && run.count === ghost + 1) {
+    run.beaten++;
+    stage.setGhost(false);
+    $("#nudge").textContent = t("You beat your ghost!");
+    navigator.vibrate?.([40, 60, 40]);
+  }
+  if (run.count === goal) {
+    stage.playing = false;
+    $("[data-do=next]").classList.add("ready");
+    navigator.vibrate?.(60);
+    if (run.voice) speak(t("Set done"), `${state.language}-IN`);
+  } else if (run.voice && !secs) speak(String(run.count), `${state.language}-IN`);
+}
+stage.onRep = () => { if (run && screen === "train" && !run.restEnd && !run.aim.secs) count(); };
+
+// The backend's plan for a routine, or null to let the app pick. Asked once a day per routine.
+const plans = new Map();
+let noPlans = false;
+async function coachPlan(key, { name, areas }) {
+  const p = me(), id = [key, today(), p.level, p.days, p.goal].join();
+  if (plans.has(id)) return plans.get(id);
+  if (noPlans) return null;
+  $("#stage").hidden = true;
+  $("#top").innerHTML = heading(t(name), "start");
+  $("#panel").innerHTML = `<p class="note" role="status">${t("Your coach is picking exercises…")}</p>`;
+  try {
+    const plan = fromPlans(await Promise.all(areas.map(async (muscle) => {
+      const r = await fetch("api/plan", { method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: p.level, days: p.days, goal: p.goal, muscle, done: Object.keys(state.learned) }) });
+      if (!r.ok) throw new Error(`plan ${r.status}`);
+      return r.json();
+    })), p);
+    if (plan) plans.set(id, plan);
+    return plan;
+  } catch {
+    noPlans = true;
+    return null;
+  }
+}
+
+// Keeps the phone's screen on during a workout
+let awake = null;
+async function stayAwake(on) {
+  if (on === !!awake) return;
+  if (!on) { awake.release(); awake = null; return; }
+  try {
+    awake = await navigator.wakeLock?.request("screen");
+    awake?.addEventListener("release", () => (awake = null));
+  } catch { /* the phone may refuse, for example on low battery */ }
 }
 
 // Draws the photo over the stage, asks the backend what it shows, then opens that machine
@@ -363,6 +448,7 @@ async function render() {
   if (!state.profile) name = "profile";
   if (!SCREENS[name]) name = "home";
   if (name !== "train") hush();
+  stayAwake(name === "train");
   $("#ask").open && $("#ask").close();
   screen = name;
   $("#tag").textContent = "";
@@ -395,7 +481,7 @@ function hover(e) {
   if (area === hovered) return;
   hovered = area;
   stage.light(litMuscles(area));
-  $("#tag").textContent = area ? t(AREA_NAMES[area]) : "";
+  $("#tag").innerHTML = area ? `${t(AREA_NAMES[area])}<small>${t(rankOf(area, state.learned).name)}</small>` : "";
   if (area && drag) navigator.vibrate?.(8);
 }
 canvas.onpointerdown = (e) => {
@@ -424,12 +510,11 @@ function tick(now) {
     $("#strain i").style.left = `${tight * 100}%`;
   }
   if (run && screen === "train" && stage.playing) {
-    const { secs } = dose(stage.exercise, me().goal);
-    if (secs) {
-      run.time += dt;
-      $("#count").textContent = Math.min(Math.floor(run.time), secs);
-      if (run.time >= secs) finishSet();
-    }
+    if (run.restEnd) {
+      const left = Math.ceil((run.restEnd - Date.now()) / 1000);
+      if (left > 0) $("#count").textContent = left;
+      else endRest();
+    } else if (run.aim.secs && (run.time += dt) >= run.count + 1) count();
   }
   requestAnimationFrame(tick);
 }

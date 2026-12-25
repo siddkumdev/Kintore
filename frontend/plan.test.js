@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LIST, AREAS, ROUTINES, areaOf, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, AREAS, ROUTINES, aim, rankOf, fromPlans, areaOf, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
 
 const LEVELS = [0, 1, 2];
 
@@ -54,6 +54,32 @@ test("every machine we can show has real exercises, and beginners get theirs fir
   assert.ok(movesOn(find("squat-rack"), { level: 0 }).hard);
   const flat = movesOn(find("flat-bench"), { level: 0 });
   assert.ok(!flat.hard && flat.moves.every((x) => x.level === 0));
+});
+
+test("each set aims one step past last time, then asks for more weight", () => {
+  const squat = BY_ID["goblet-squat"], push = BY_ID["push-up"], plank = BY_ID.plank, ten = { sets: 3, reps: 10 };
+  assert.deepEqual(aim(squat, ten), { goal: 10, secs: false, heavier: false, ghost: 0 });
+  assert.deepEqual(aim(squat, ten, 10), { goal: 11, secs: false, heavier: false, ghost: 10 });
+  assert.equal(aim(squat, ten, 4).goal, 10);
+  assert.deepEqual(aim(squat, ten, 15), { goal: 10, secs: false, heavier: true, ghost: 0 });
+  assert.deepEqual(aim(push, ten, 15), { goal: 15, secs: false, heavier: false, ghost: 0 });
+  assert.equal(aim(plank, { sets: 3, reps: 0, secs: 30 }, 30).goal, 35);
+});
+
+test("ranks go up with finished exercises, not with watched ones", () => {
+  assert.equal(rankOf("chest", { "push-up": 0 }).name, "Unranked");
+  assert.equal(rankOf("chest", { "push-up": 1, plank: 9 }).name, "Bronze");
+  assert.equal(rankOf("chest", { "push-up": 3, "bench-press": 2, "old-id": 50 }).name, "Silver");
+  assert.equal(rankOf("chest", { "push-up": 99 }).next, null);
+});
+
+test("a plan from the backend is checked before it is used", () => {
+  const good = (id, target = "8 reps", sets = 4) => ({ id, name: "x", cue: "y", sets, target });
+  const plan = fromPlans([[good("push-up"), good("bench-press")], [good("goblet-squat"), good("push-up")], [good("plank", "40 sec")]], { level: 0 });
+  assert.deepEqual(plan.ids, ["push-up", "goblet-squat", "plank"]);
+  assert.deepEqual(plan.doses.plank, { sets: 4, reps: 0, secs: 40 });
+  assert.deepEqual(fromPlans([[good("push-up", "900 reps"), good("plank", "8 reps"), good("goblet-squat", "8 reps", 99)]], { level: 0 }).doses, {});
+  for (const bad of [[], [null], [{ error: "x" }], [[good("made-up")]], [[null, "x", 3]]]) assert.equal(fromPlans(bad, { level: 2 }), null);
 });
 
 test("a full bar moves you up a level", () => {

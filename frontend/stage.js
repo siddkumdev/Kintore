@@ -72,6 +72,18 @@ void main() {
   color = vec4(c, 1.);
 }`;
 
+// A see-through outline of the figure, brightest at its edges
+const GHOST = /* glsl */ `
+precision highp float;
+uniform vec3 cNeon;
+uniform float ghost;
+in vec3 vView, vNormal;
+out vec4 color;
+void main() {
+  float rim = pow(1. - max(dot(normalize(vNormal), normalize(-vView)), 0.), 1.6);
+  color = vec4(cNeon, (.08 + .85 * rim) * ghost);
+}`;
+
 const PICK = /* glsl */ `
 precision highp float;
 flat in vec4 vState;
@@ -149,6 +161,8 @@ export class Stage {
       this.scene.add(this.body);
     }
     this.body.geometry = g;
+    if (this.shade) this.scene.remove(this.shade);
+    this.shade = null;
     this.setExercise(this.exercise);
   }
 
@@ -156,6 +170,7 @@ export class Stage {
   setExercise(ex) {
     this.morph?.stop();
     this.exercise = ex ?? null;
+    this.haunted = false;
     this.clock = 0;
     this.props.clear();
     this.work = new Float32Array(this.info.parts.length);
@@ -175,6 +190,30 @@ export class Stage {
     }
     this.updateProps = buildProps(this.props, ex, this.rig);
     Object.assign(this.goal, { yaw: 35, tilt: 8, dist: 4.4, look: [0, 0.85, 0] }, ex.view);
+  }
+
+  // A ghost beside the figure that does the same exercise a moment behind
+  setGhost(on) {
+    this.haunted = on;
+    if (!on || !this.info) return;
+    if (!this.shade) {
+      // Everything is shared with the figure except the bones and how visible it is
+      const uniforms = { ...this.uniforms, bones: { value: null }, ghost: { value: 0 } };
+      const mesh = (extra, order) => {
+        const m = new THREE.Mesh(this.body.geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GHOST, uniforms, glslVersion: THREE.GLSL3, transparent: true, ...extra }));
+        m.frustumCulled = false;
+        m.renderOrder = order;
+        return m;
+      };
+      // The first pass only marks the nearest surface, so the ghost's own insides don't shine through
+      this.shade = new THREE.Group().add(mesh({ colorWrite: false }, 1), mesh({ depthWrite: false }, 2));
+      this.shadeRig = new Rig(this.info);
+      uniforms.bones.value = this.shadeRig.matrices;
+      this.shadeUniforms = uniforms;
+      this.scene.add(this.shade);
+    }
+    const a = this.goal.yaw * Math.PI / 180;
+    this.shade.position.set(0.62 * Math.cos(a) - 0.8 * Math.sin(a), 0, -0.62 * Math.sin(a) - 0.8 * Math.cos(a));
   }
 
   // Pose at a point in the rep, 0 to 1. Lowering is slower than lifting, with short holds.
@@ -233,6 +272,12 @@ export class Stage {
     }
     this.tex.needsUpdate = true;
     this.updateProps?.(r, this.clock);
+    if (this.shade) {
+      const g = this.shadeUniforms.ghost;
+      g.value = ex ? g.value + ((this.haunted ? 1 : 0) - g.value) * Math.min(1, dt * 4) : 0;
+      this.shade.visible = g.value > 0.01;
+      if (this.shade.visible) this.shadeRig.solve(this.at((this.clock + 0.95) % 1));
+    }
     this.aim(dt);
     this.morph?.step(dt);
     this.renderer.render(this.scene, this.camera);
