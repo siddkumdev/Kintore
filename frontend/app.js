@@ -305,7 +305,7 @@ const SCREENS = {
       figure: false, top: heading(esc(r.name), "start"),
       panel: html`${r.doses ? `<p class="note">${t("Picked for you by your AI coach")}</p>` : ""}${short ? `<p class="note">${t("Some of these need equipment you don't have right now.")}</p>` : ""}<ul class="list">${r.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id], r)}`)}</li>`).join("")}</ul>
         <div class="stack"><button class="main" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
-        ${mine ? `<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : ""}</div>`,
+        ${mine ? `${link(`create/${key.slice(3)}`, t("Edit workout"), "plain")}<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : ""}</div>`,
       do: { voice: begin(true), visual: begin(false), remove: () => { state.routines.splice(+key.slice(3), 1); save(); go("start"); } },
     };
   },
@@ -358,21 +358,28 @@ const SCREENS = {
     };
   },
 
-  create() {
-    const shown = forUser(me());
+  // create: a new workout, half-filled ones are kept. create/<number>: change a saved one
+  create(arg) {
+    const old = arg && state.routines[+arg];
+    if (arg && !old) return go("start");
+    // Moves they picked stay on the list even if they don't have the equipment right now, or saving would drop them
+    const now = old || draft, fits = forUser(me()), shown = LIST.filter((x) => fits.includes(x) || now.ids.includes(x.id));
+    const open = now.ids.length ? now.ids.map((id) => areaOf(BY_ID[id].group)) : ["chest"];
     return {
-      figure: false, top: heading(t("Create workout")),
+      figure: false, top: old ? heading(t("Edit workout"), `mode/my-${arg}`) : heading(t("Create workout")),
       panel: html`<form class="create" data-submit="save">
-        <label>${t("Name")}<input name="name" maxlength="30" required value="${esc(draft.name)}" placeholder="${t("Monday push")}"></label>
-        ${Object.keys(AREAS).map((a) => `<details ${a === "chest" ? "open" : ""}><summary>${t(AREA_NAMES[a])}</summary>${shown.filter((x) => areaOf(x.group) === a).map((x) => `<label class="pick"><input type="checkbox" name="id" value="${x.id}" ${draft.ids.includes(x.id) ? "checked" : ""}><span>${row(x)}</span></label>`).join("")}</details>`).join("")}
+        <label>${t("Name")}<input name="name" maxlength="30" required value="${esc(now.name)}" placeholder="${t("Monday push")}"></label>
+        ${Object.keys(AREAS).map((a) => `<details ${open.includes(a) ? "open" : ""}><summary>${t(AREA_NAMES[a])}</summary>${shown.filter((x) => areaOf(x.group) === a).map((x) => `<label class="pick"><input type="checkbox" name="id" value="${x.id}" ${now.ids.includes(x.id) ? "checked" : ""}><span>${row(x)}</span></label>`).join("")}</details>`).join("")}
         <p class="error" role="alert"></p><button class="main">${t("Save workout")}</button></form>`,
+      change: (e) => { if (!old) { const f = new FormData(e.target.form); draft = { name: f.get("name"), ids: f.getAll("id") }; } },
       do: {
         save: (form) => {
           const ids = form.getAll("id"), name = form.get("name").trim();
           if (!ids.length || !name) return void ($(".error").textContent = t(ids.length ? "Give your workout a name." : "Pick at least one exercise."));
-          state.routines.push({ name, ids });
+          if (old) state.routines[+arg] = { name, ids };
+          else { state.routines.push({ name, ids }); draft = { name: "", ids: [] }; }
           save();
-          go("start");
+          go(old ? `mode/my-${arg}` : "start");
         },
       },
     };
@@ -676,10 +683,7 @@ async function render() {
 }
 $("#panel").onclick = (e) => { const b = e.target.closest("[data-do]"); if (b) actions.do[b.dataset.do](); };
 $("#panel").onsubmit = (e) => { e.preventDefault(); actions.do[e.target.dataset.submit](new FormData(e.target)); };
-$("#panel").onchange = (e) => {
-  if (screen === "create") { const f = new FormData(e.target.form); draft = { name: f.get("name"), ids: f.getAll("id") }; }
-  actions.change?.(e);
-};
+$("#panel").onchange = (e) => actions.change?.(e);
 
 // Finger on the body lights up muscles, finger beside it turns the body
 const canvas = $("#view");
@@ -733,5 +737,6 @@ function tick(now) {
 await setLanguage(state.language);
 window.onhashchange = render;
 render();
-if (await loadBody(me().body)) render();
+// Screens without the figure don't need a second look, and drawing a form again would undo what people typed
+if (await loadBody(me().body) && !$("#stage").hidden) render();
 requestAnimationFrame(tick);
