@@ -9,11 +9,14 @@ uniform vec3 lo, size;
 in float part;
 in vec4 joint, weight;
 in vec2 fibre;
+in float crease;
+in vec2 inner;
 out vec3 vView, vNormal;
 out vec2 vFibre;
 flat out vec4 vState;
 flat out float vPart;
-out float vHigh;
+out float vHigh, vCrease;
+out vec2 vInner;
 vec3 spin(vec4 q, vec3 p) { return p + 2. * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
 void main() {
   // Dual quaternions: skin between two bones swings along an arc. Averaging matrices would cut the corner and crush the shoulder.
@@ -29,8 +32,10 @@ void main() {
   vState = texelFetch(parts, ivec2(int(part), 0), 0);
   vPart = part;
   vFibre = fibre;
+  vCrease = crease;
+  vInner = inner;
   // A shortened muscle gets thicker in the middle, a stretched one gets thinner
-  vec3 p = lo + position * size + normal * sin(3.14159 * clamp(fibre.y, 0., 1.)) * vState.z;
+  vec3 p = lo + position * size + normal * sin(3.14159 * clamp(fibre.y, 0., 1.)) * vState.z * inner.x;
   vec4 world = modelMatrix * vec4(spin(r, p) + move, 1.), view = viewMatrix * world;
   vHigh = world.y;
   vView = view.xyz;
@@ -42,13 +47,20 @@ const FRAG = /* glsl */ `
 precision highp float;
 uniform vec3 cBody, cMuscle, cNeon, cPeak, cRim;
 uniform float time, reveal, drama;
-in float vHigh;
+in float vHigh, vCrease;
+in vec2 vInner;
 in vec3 vView, vNormal;
 in vec2 vFibre;
 flat in vec4 vState;
 flat in float vPart;
 out vec4 color;
-float strands(vec2 f) { return sin(f.x * 1350. + sin(f.y * 9. + vPart) * 1.2) * .6 + sin(f.x * 3100. + f.y * 5.) * .4; }
+// How steep the fibres are across the muscle: bundles about 12 mm wide that wander a little, with fine strands on top.
+// Each kind fades out before it gets too small for the screen.
+float strands(vec2 f, float px) {
+  float wide = f.x * 520. + sin(f.y * 4. + vPart * 1.7) * .8 + sin(f.x * 170. + vPart) * .9;
+  float slope = cos(wide) * .17 * smoothstep(.006, .003, px) + cos(wide * 2.3 + f.y * 4.) * .10 * smoothstep(.0028, .0014, px);
+  return slope + (cos(f.x * 1350. + sin(f.y * 9. + vPart) * 1.2) * .10 + cos(f.x * 3100. + f.y * 5.) * .07) * smoothstep(.0011, .0003, px);
+}
 void main() {
   if (vHigh > reveal) discard;
   bool muscle = vState.w >= 0.;
@@ -58,15 +70,16 @@ void main() {
   float tendon = smoothstep(.20, .03, along) + smoothstep(.80, .97, along);
   if (muscle) {
     vec2 f = vec2(vFibre.x * .16, along);
-    float h = strands(f), fade = 1. / (1. + 9000. * pow(fwidth(f.x), 1.) );
     vec3 dx = dFdx(vView), dy = dFdy(vView), r1 = cross(dy, n), r2 = cross(n, dx);
     float det = dot(dx, r1);
-    vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * .00016 * fade * (1. + glow * tight);
-    n = normalize(abs(det) * n - g * 6.);
+    vec3 across = sign(det) * (dFdx(f.x) * r1 + dFdy(f.x) * r2);
+    n = normalize(n - normalize(across + 1e-12) * strands(f, fwidth(f.x)) * vInner.x * (1. - tendon * .6) * (1. + .5 * glow * tight));
   }
   vec3 hot = mix(cNeon, cPeak, smoothstep(.15, .95, tight));
   vec3 base = (muscle ? mix(cMuscle, cMuscle * 1.5 + .07, tendon * .55) : cBody) * (1. - .35 * drama);
-  float lit = max(glow, pick);
+  // The colour fades out at the edge of a muscle group, so the edge looks smooth
+  float inside = smoothstep(0., .9, vInner.y), lit = max(glow, pick) * inside;
+  base = mix(cBody * (1. - .35 * drama), base, inside);
   base = mix(base, mix(hot, cNeon, step(glow, .01)), lit * (1. - tendon * .35));
   vec3 key = normalize(vec3(-.45, .75, .65)), fill = normalize(vec3(.8, .1, .35));
   float d = max(dot(n, key), 0.), e = max(dot(n, fill), 0.);
@@ -79,7 +92,9 @@ void main() {
     edge = mix(edge, pow(1. - max(dot(n, v), 0.), 2.) * (right * cRim * 1.5 + left * vec3(.80, .92, .86) * 1.1), drama);
   }
   vec3 c = base * (mix(.26, .13, drama) + mix(1., .62, drama) * d + .34 * e + .12 * max(n.y, 0.)) + spec * mix(vec3(1.), base, .4) + mix(edge, rim * hot * .55, lit);
-  c += base * lit * .28 * (1. - drama);
+  // Creases between muscles are dark, ridges catch a little more light
+  c *= clamp(1. - 1.15 * vCrease, .12, 1.12);
+  c += base * lit * .08 * (1. - drama) * clamp(1. - vCrease, .3, 1.);
   // Light runs along the fibres while a muscle pulls
   float run = smoothstep(.86, 1., sin(along * 15. - time * 5.)) * glow * tight * (1. - tendon);
   c += mix(cPeak, vec3(1.), .45) * run * .30;
@@ -118,7 +133,8 @@ export class Stage {
   constructor(canvas, colors) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // Two dots per pixel even on a plain PC screen, or thin fibres and outlines look rough
+    this.renderer.setPixelRatio(2);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
     this.scene.add(new THREE.HemisphereLight(0xdfeadf, 0x0b0d0b, 1.3));
@@ -149,16 +165,20 @@ export class Stage {
       const [info, buf] = await Promise.all([
         fetch(`models/${sex}.json`).then((r) => r.json()), fetch(`models/${sex}.bin`).then((r) => r.arrayBuffer())]);
       const n = info.verts, d = new DataView(buf), g = new THREE.BufferGeometry();
-      const pos = new Uint16Array(n * 3), part = new Uint16Array(n), nor = new Int8Array(n * 3), fib = new Int16Array(n * 2), jo = new Uint8Array(n * 4), we = new Uint8Array(n * 4);
+      const pos = new Uint16Array(n * 3), part = new Uint16Array(n), nor = new Int8Array(n * 3), cre = new Int8Array(n), inn = new Uint8Array(n * 2), fib = new Int16Array(n * 2), jo = new Uint8Array(n * 4), we = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {
         const o = i * 24;
         for (let k = 0; k < 3; k++) { pos[i * 3 + k] = d.getUint16(o + k * 2, true); nor[i * 3 + k] = d.getInt8(o + 8 + k); }
-        part[i] = d.getUint16(o + 6, true);
+        part[i] = d.getUint8(o + 6);
+        inn[i * 2] = (d.getUint8(o + 7) & 15) * 17; inn[i * 2 + 1] = (d.getUint8(o + 7) >> 4) * 17;
+        cre[i] = d.getInt8(o + 11);
         fib[i * 2] = d.getInt16(o + 12, true); fib[i * 2 + 1] = d.getInt16(o + 14, true);
         for (let k = 0; k < 4; k++) { jo[i * 4 + k] = d.getUint8(o + 16 + k); we[i * 4 + k] = d.getUint8(o + 20 + k); }
       }
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3, true));
       g.setAttribute("normal", new THREE.BufferAttribute(nor, 3, true));
+      g.setAttribute("crease", new THREE.BufferAttribute(cre, 1, true));
+      g.setAttribute("inner", new THREE.BufferAttribute(inn, 2, true));
       g.setAttribute("part", new THREE.BufferAttribute(part, 1));
       g.setAttribute("fibre", new THREE.BufferAttribute(fib, 2, true));
       g.setAttribute("joint", new THREE.BufferAttribute(jo, 4));

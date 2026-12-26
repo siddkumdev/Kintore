@@ -15,7 +15,7 @@ function figure(sex) {
   const rest = new Float32Array(n * 3), part = new Uint16Array(n);
   for (let i = 0; i < n; i++) {
     for (let k = 0; k < 3; k++) rest[i * 3 + k] = info.min[k] + (b.readUInt16LE(i * 24 + k * 2) / 65535) * info.size[k];
-    part[i] = b.readUInt16LE(i * 24 + 6);
+    part[i] = b[i * 24 + 6];
   }
   const rig = new Rig(info);
   const skin = (p) => {

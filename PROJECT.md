@@ -85,7 +85,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 - **To add an exercise,** copy a similar line in `exercises.js`. Set `gear` and, for anything extra such as a bench, `with`, because that decides who sees it. Then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
 - **Shoulder muscles** (chest, lats, shoulders) hang on guides strung between the trunk and the arm, so they pull tight when the arm goes up. Settings are in `SHOULDER` in `build.py`.
-- **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about 25 seconds. `rig.test.js` checks the result.
+- **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about a minute. `rig.test.js` checks the result. The surface shape comes from the sculpt, and `stage.js` draws the fibres and darkens the creases with values the script stores for each point.
 - **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
 
 ## How the backend works

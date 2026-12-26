@@ -15,9 +15,12 @@ from anatomy import CENTRE, PARENT, TAIL, muscles, skeleton
 args = sys.argv[sys.argv.index("--") + 1:]
 SEX, OUT = args[0], args[1]
 PREVIEW = args[2] if len(args) > 2 else None
-CELL = 0.0042
-FACES = 64000
+CELL = 0.0030
+# The app's format has room for 65,535 vertices, which is about 105,000 faces
+FACES = 100000
 GROOVE = 0.0030
+# Muscles that are one sheet get shallower grooves between their own parts
+SHEET = {"chest": .35, "lats": .45, "shoulders": .6}
 BLEND = 0.018
 FLIP = np.array([-1.0, 1.0, 1.0])
 # Muscles between the trunk and the arm: how much the trunk end follows the shoulder blade, where along the muscle
@@ -138,13 +141,14 @@ def surface_nets(F, origin):
 
 
 def body_field(parts):
-    """Union of all parts, pressed in wherever two different muscles meet."""
+    """Union of all parts, pressed in wherever two different muscles meet. Also how deep in a crease each point is, from -1 (ridge) to 1."""
     nx = int(np.ceil(.70 / CELL))
     origin = np.array([-nx * CELL, -.02, -.20])
     shape = (2 * nx + 1, int(1.86 / CELL), int(.44 / CELL))
     d1 = np.full(shape, .05, np.float32)
     d2 = np.full(shape, .05, np.float32)
-    g1 = np.zeros(shape, np.int16)
+    # Which muscle group the nearest two parts belong to. Right and left count as different.
+    g1, g2 = np.zeros(shape, np.int16), np.zeros(shape, np.int16)
     groups = {}
     # Bones, head and hands melt into one shape first: grooves belong between muscles only
     db = np.full(shape, .05, np.float32)
@@ -155,32 +159,61 @@ def body_field(parts):
         ax = [origin[i] + np.arange(lo[i], hi[i]) * CELL for i in range(3)]
         pts = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
         f = part.eval(pts).reshape(hi - lo).astype(np.float32)
-        gid = groups.setdefault(part.name, len(groups) + 1)
+        gid = groups.setdefault(part.group, len(groups) + 1)
         sides = [(slice(lo[0], hi[0]), f, gid)]
         if part.kind != "centre":
-            sides.append((slice(shape[0] - hi[0], shape[0] - lo[0]), f[::-1], gid + 1000))
+            sides.append((slice(shape[0] - hi[0], shape[0] - lo[0]), f[::-1], gid + 100))
         for sx, ff, g in sides:
             box = (sx, slice(lo[1], hi[1]), slice(lo[2], hi[2]))
             if part.kind != "muscle":
                 a = db[box]
-                k = .004 if part.name.startswith(("finger", "thumb")) else .030
+                k = .004 if part.name.startswith(("finger", "thumb", "toe")) else .030
                 h = np.maximum(k - np.abs(a - ff), 0) / k
                 a[:] = np.minimum(a, ff) - h * h * k * .25
                 continue
-            a, b, gg = d1[box], d2[box], g1[box]
-            first = ff < a
+            a, b, ga, gb = d1[box], d2[box], g1[box], g2[box]
+            first, second = ff < a, ff < b
+            gb[:] = np.where(first, ga, np.where(second, g, gb))
             b[:] = np.where(first, a, np.minimum(b, ff))
             a[:] = np.where(first, ff, a)
-            gg[:] = np.where(first, g, gg)
+            ga[:] = np.where(first, g, ga)
+    depth = np.ones(shape, np.float32)
+    for name, k in SHEET.items():
+        for g in (groups[name], groups[name] + 100):
+            depth[(g1 == g) & (g2 == g) & (db > d2)] = k
+    del g1, g2
     d2 = np.where(db < d1, d1, np.minimum(d2, db))
     d1 = np.minimum(d1, db)
     gap = d2 - d1
     soft = np.maximum(BLEND - gap, 0) / BLEND
-    F = d1 - soft * soft * BLEND * .25 + (GROOVE + BLEND * .25) * np.exp(-(gap / .0046) ** 2)
-    for _ in range(1):
+    F = d1 - soft * soft * BLEND * .25 + (GROOVE + BLEND * .25) * depth * np.exp(-(gap / .0040) ** 2)
+    del d1, d2, db, gap, soft, depth
+    for _ in range(2):
         for ax in range(3):
             F = smooth_axis(F, ax)
-    return F, origin
+    # A point on a flat surface has body on half of its surroundings, one in a crease has more
+    solid = (F < 0).astype(np.float32)
+    crease = sum(k * (box_blur(solid, r) - .5) for r, k in ((3, 1.6), (8, 1.9)))
+    return F, crease, origin
+
+
+def box_blur(a, r):
+    """Average over a cube of 2r + 1 cells, twice, so it has no hard edges."""
+    for ax in (0, 1, 2) * 2:
+        c = np.cumsum(np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in range(3)], mode="edge"), axis=ax, dtype=np.float32)
+        n = a.shape[ax]
+        a = (np.take(c, range(2 * r + 1, 2 * r + 1 + n), ax) - np.take(c, range(n), ax)) / (2 * r + 1)
+    return a
+
+
+def sample(field, origin, x):
+    """Reads a grid between its points."""
+    q = np.clip((x - origin) / CELL, 0, np.array(field.shape) - 1.001)
+    i, f = q.astype(int), q % 1
+    out = np.zeros(len(x))
+    for c in np.ndindex(2, 2, 2):
+        out += field[tuple((i + c).T)] * np.prod(np.where(c, f, 1 - f), axis=1)
+    return out
 
 
 def nearest(parts, x):
@@ -209,9 +242,8 @@ def seg_dist(x, a, b):
 def main():
     J = skeleton(SEX)
     left = [Part(*m) for m in muscles(SEX)]
-    F, origin = body_field(left)
+    F, crease, origin = body_field(left)
     verts, quads = surface_nets(F, origin)
-    del F
     print(f"raw mesh {len(verts)} verts")
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -239,9 +271,12 @@ def main():
     co = np.empty(n * 3)
     me.vertices.foreach_get("co", co)
     x = from_b(co.reshape(-1, 3))
-    nor = np.empty(n * 3)
-    me.vertices.foreach_get("normal", nor)
-    nor = nor.reshape(-1, 3)
+    # Surface angles come from the sculpt, not from the triangles, so the light runs smoothly over them
+    step = np.eye(3) * CELL * 1.2
+    nor = np.stack([sample(F, origin, x + d) - sample(F, origin, x - d) for d in step], 1)
+    nor /= np.linalg.norm(nor, axis=1, keepdims=True) + 1e-12
+    cave = np.clip(sample(crease, origin, x), -1, 1)
+    del F, crease
     tri = np.empty(len(me.polygons) * 3, int)
     me.polygons.foreach_get("vertices", tri)
     tri = tri.reshape(-1, 3)
@@ -308,6 +343,11 @@ def main():
                 Wt[m, bid[bone]] = hat[0] * w
             for k in range(len(GUIDES)):
                 Wt[m, len(names) + first[i] + k] = hat[k + 1]
+            if p.group == "shoulders":
+                # Its end follows the arm itself. A vertex can only follow 4 things, and here three muscles meet.
+                # Not for the chest and back: they would flare out when the arm goes up.
+                Wt[m, bid[full("upperArm", s)]] = hat[-1]
+                Wt[m, len(names) + first[i] + len(GUIDES) - 1] = 0
     Wt /= Wt.sum(1, keepdims=True)
     e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     e = np.concatenate([e, e[:, ::-1]])
@@ -322,6 +362,20 @@ def main():
 
     # Give every muscle its own vertices, so fibre coordinates never blend across a groove
     fw, _ = nearest(parts, x[tri].mean(1))
+
+    def inner(label, reach):
+        """How far each vertex is from where the label changes: 0 on the border, 15 from `reach` metres on."""
+        lo, hi = np.full(n, 10 ** 6), np.full(n, -1)
+        np.minimum.at(lo, tri.ravel(), np.repeat(label, 3))
+        np.maximum.at(hi, tri.ravel(), np.repeat(label, 3))
+        d, long = np.where(lo == hi, reach, 0.0), np.linalg.norm(x[e[:, 0]] - x[e[:, 1]], axis=1)
+        for _ in range(6):
+            np.minimum.at(d, e[:, 0], d[e[:, 1]] + long)
+        return np.round(np.minimum(d / reach, 1) * 15).astype(int)
+
+    kinds = sorted({p.group for p, _ in parts})
+    # The app fades a muscle's bulge at the edge of the muscle, and its colour at the edge of the group
+    rim = inner(fw, .008) + 16 * inner(np.array([kinds.index(p.group) for p, _ in parts])[fw], .005)
     key = tri.reshape(-1) * 1000 + np.repeat(fw, 3)
     uniq, inv = np.unique(key, return_inverse=True)
     src, own = uniq // 1000, uniq % 1000
@@ -342,7 +396,7 @@ def main():
     layer.data.foreach_set("uv", luv.astype(np.float32).ravel())
     at = out.attributes.new("_PART", "FLOAT", "POINT")
     at.data.foreach_set("value", own.astype(np.float32))
-    out.normals_split_custom_set_from_vertices(N.tolist())
+    out.normals_split_custom_set_from_vertices(to_b(N).tolist())
     fig = bpy.data.objects.new("figure", out)
     bpy.context.collection.objects.link(fig)
     bpy.data.objects.remove(ob)
@@ -353,8 +407,9 @@ def main():
     lo, hi = X.min(0), X.max(0)
     q = np.zeros(len(X), np.dtype([("p", "<u2", 3), ("part", "<u2"), ("n", "i1", 4), ("uv", "<i2", 2), ("j", "u1", 4), ("w", "u1", 4)]))
     q["p"] = np.round((X - lo) / (hi - lo) * 65535)
-    q["part"] = own
-    q["n"][:, :3] = np.round(from_b(N) * 127)
+    q["part"] = own + 256 * rim[src]
+    q["n"][:, :3] = np.round(N * 127)
+    q["n"][:, 3] = np.round(cave[src] * 127)
     q["uv"] = np.round(np.clip(uv / [.16, 1], -1, 1) * 32767)
     order = np.argsort(-W4, 1)[:, :4]
     ww = np.round(np.take_along_axis(W4, order, 1) * 255).astype(int)
