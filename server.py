@@ -8,6 +8,7 @@ It listens on this computer only. To put it online, set these environment variab
   PORT            most hosts set this themselves
   TRUST_PROXY=1   only behind a host's proxy: tell visitors apart by the address the proxy adds
 """
+import ipaddress
 import json
 import os
 import re
@@ -35,10 +36,21 @@ def api_key():
     return os.environ.get("SARVAM_API_KEY") or (found and found[1]) or sys.exit("Add SARVAM_API_KEY to .env first.")
 
 
+def network(address):
+    """Who to count a request for. One home gets a whole /64 of IPv6 addresses, so those count as one visitor."""
+    try:
+        ip = ipaddress.ip_address(address.split("%")[0])
+    except ValueError:
+        return "unknown"
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return str(ip) if ip.version == 4 else str(ipaddress.ip_network((ip, 64), strict=False))
+
+
 class App(SimpleHTTPRequestHandler):
     client = None
     limiter = Limiter()
     trust_proxy = False
+    local_only = True
     timeout = 30  # drop connections that stop sending
 
     def end_headers(self):
@@ -60,7 +72,7 @@ class App(SimpleHTTPRequestHandler):
     def visitor(self):
         # Anyone can write this header, so only the last address counts: our own proxy added that one
         sent = self.headers.get_all("X-Forwarded-For") if self.trust_proxy else None
-        return sent[-1].split(",")[-1].strip() if sent else self.client_address[0]
+        return network(sent[-1].split(",")[-1].strip() if sent else self.client_address[0])
 
     def read_body(self, limit):
         # Other websites can't send JSON here without asking the browser first, so they can't spend the credits
@@ -77,6 +89,10 @@ class App(SimpleHTTPRequestHandler):
         return body
 
     def do_POST(self):
+        # On our own computer, a website could point its own name at 127.0.0.1 to look like our page. Its name gives it away.
+        if self.local_only and not re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?", self.headers.get("Host") or ""):
+            self.close_connection = True
+            return self.reply(403, {"error": "open the app at 127.0.0.1"})
         if self.path not in ROUTES:
             self.close_connection = True
             return self.reply(404, {"error": "not found"})
@@ -100,6 +116,7 @@ def main():
     host = os.environ.get("HOST") or "127.0.0.1"
     App.client = SarvamAI(api_subscription_key=api_key(), timeout=30)
     App.trust_proxy = os.environ.get("TRUST_PROXY") == "1"
+    App.local_only = host in ("127.0.0.1", "localhost", "::1")
     server = ThreadingHTTPServer((host, port), partial(App, directory=ROOT / "frontend"))
     print(f"Kintore is running at http://{host}:{port}", flush=True)
     server.serve_forever()

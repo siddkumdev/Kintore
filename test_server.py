@@ -225,12 +225,12 @@ class Api(unittest.TestCase):
         self.app.trust_proxy = True
         self.sarvam.replies = [MP3] * 3
         line = lambda n, who: self.send("/api/voice", {**VOICE, "text": n}, {"X-Forwarded-For": f"made-up, {who}"})[0]
-        self.assertEqual(line("one", "a"), 200)
-        self.assertEqual(line("one", "a"), 200)  # from the cache
-        self.assertEqual(line("two", "a"), 429)
+        self.assertEqual(line("one", "1.1.1.1"), 200)
+        self.assertEqual(line("one", "1.1.1.1"), 200)  # from the cache
+        self.assertEqual(line("two", "1.1.1.1"), 429)
         self.assertEqual(self.headers["Retry-After"], "31")
-        self.assertEqual(line("two", "b"), 200)
-        self.assertEqual(line("three", "c"), 429)  # everyone together
+        self.assertEqual(line("two", "2.2.2.2"), 200)
+        self.assertEqual(line("three", "3.3.3.3"), 429)  # everyone together
 
     def test_limits_reset_and_forget_visitors(self):
         now = [0]
@@ -251,6 +251,21 @@ class Api(unittest.TestCase):
         self.app.limiter = common.Limiter({"voice": ((1, 9), (9, 9))}, clock=lambda: 30)
         self.sarvam.replies = [MP3] * 2
         self.assertEqual([self.send("/api/voice", {**VOICE, "text": n}, {"X-Forwarded-For": n})[0] for n in ("one", "two")], [200, 429])
+
+    def test_other_names_for_this_computer_are_refused(self):
+        self.assertEqual(self.send("/api/voice", VOICE, {"Host": "evil.example:5173"})[0], 403)
+        self.assertEqual(self.sarvam.calls, [])
+        self.sarvam.replies = [MP3, MP3]
+        self.assertEqual(self.send("/api/voice", VOICE, {"Host": "localhost:5173"})[0], 200)
+        self.app.local_only = False
+        self.assertEqual(self.send("/api/voice", {**VOICE, "text": "two"}, {"Host": "kintore.example"})[0], 200)
+
+    def test_visitors_are_counted_by_network(self):
+        self.assertEqual(server.network("2001:db8:1:2::5"), server.network("2001:db8:1:2:ffff::9"))
+        self.assertNotEqual(server.network("2001:db8:1:2::5"), server.network("2001:db8:1:3::5"))
+        self.assertEqual(server.network("::ffff:1.2.3.4"), "1.2.3.4")
+        self.assertNotEqual(server.network("1.2.3.4"), server.network("1.2.3.5"))
+        self.assertEqual(server.network("made up"), server.network(""))
 
     def test_scan(self):
         self.sarvam.replies = ["leg-press", "none"]
