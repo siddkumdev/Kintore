@@ -1,19 +1,22 @@
 // The 3D stage: loads the figure, lights the muscles and plays exercises.
 import * as THREE from "three";
-import { Rig, mix, pose } from "./rig.js";
+import { Rig, STAND, mix, pose } from "./rig.js";
 import { buildProps } from "./props.js";
+import { GLSL, ground, ink } from "./ink.js";
 
 const VERT = /* glsl */ `
 uniform sampler2D bones, parts;
 uniform vec3 lo, size;
+uniform vec2 texel;
 in float part;
 in vec4 joint, weight;
 in vec2 fibre;
 in float crease;
 in vec2 inner;
-out vec3 vView, vNormal;
+out vec3 vView, vNormal, vRest;
 out vec2 vFibre;
 flat out vec4 vState;
+flat out vec2 vDrawn;
 flat out float vPart;
 out float vHigh, vCrease;
 out vec2 vInner;
@@ -30,88 +33,93 @@ void main() {
   d /= len;
   vec3 move = 2. * (r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz));
   vState = texelFetch(parts, ivec2(int(part), 0), 0);
+  vDrawn = texelFetch(parts, ivec2(int(part), 1), 0).xy;
   vPart = part;
   vFibre = fibre;
   vCrease = crease;
   vInner = inner;
+  vRest = lo + position * size;
   // A shortened muscle gets thicker in the middle, a stretched one gets thinner
-  vec3 p = lo + position * size + normal * sin(3.14159 * clamp(fibre.y, 0., 1.)) * vState.z * inner.x;
+  vec3 p = vRest + normal * sin(3.14159 * clamp(fibre.y, 0., 1.)) * vState.z * inner.x;
   vec4 world = modelMatrix * vec4(spin(r, p) + move, 1.), view = viewMatrix * world;
   vHigh = world.y;
   vView = view.xyz;
   vNormal = mat3(viewMatrix) * mat3(modelMatrix) * spin(r, normal);
   gl_Position = projectionMatrix * view;
+#ifdef OUTLINE
+  // The back of the figure, a little bigger than the front, shows around it as a line. It's thicker on the side away from the light.
+  vec2 out2 = normalize(vNormal.xy + 1e-6);
+  gl_Position.xy += out2 * (1.6 + 1.6 * max(dot(out2, vec2(.6, -.8)), 0.)) * texel * gl_Position.w;
+#endif
 }`;
 
+// Muscles are inked in from the top down as people train them. The rest is still a pencil sketch, and every line ends somewhere else.
+const DRAWN = /* glsl */ `
+flat in vec2 vDrawn;
+#define PENCIL .42
+float inked(float along, float id) { return along <= vDrawn.x * 1.2 - .2 * hash(vec2(id, 3.)) ? 1. : PENCIL; }`;
+
 const FRAG = /* glsl */ `
-precision highp float;
-uniform vec3 cBody, cMuscle, cNeon, cPeak, cRim;
-uniform float time, reveal, drama;
+${GLSL}
+${DRAWN}
+uniform float reveal;
 in float vHigh, vCrease;
-in vec2 vInner;
-in vec3 vView, vNormal;
-in vec2 vFibre;
+in vec2 vInner, vFibre;
+in vec3 vView, vNormal, vRest;
 flat in vec4 vState;
 flat in float vPart;
-out vec4 color;
-// How steep the fibres are across the muscle: bundles about 12 mm wide that wander a little, with fine strands on top.
-// Each kind fades out before it gets too small for the screen.
-float strands(vec2 f, float px) {
-  float wide = f.x * 520. + sin(f.y * 4. + vPart * 1.7) * .8 + sin(f.x * 170. + vPart) * .9;
-  float slope = cos(wide) * .17 * smoothstep(.006, .003, px) + cos(wide * 2.3 + f.y * 4.) * .10 * smoothstep(.0028, .0014, px);
-  return slope + (cos(f.x * 1350. + sin(f.y * 9. + vPart) * 1.2) * .10 + cos(f.x * 3100. + f.y * 5.) * .07) * smoothstep(.0011, .0003, px);
-}
 void main() {
   if (vHigh > reveal) discard;
-  bool muscle = vState.w >= 0.;
-  vec3 n = normalize(vNormal), v = normalize(-vView);
-  float glow = muscle ? vState.x : 0., tight = vState.y, pick = max(vState.w, 0.);
-  float along = clamp(vFibre.y, 0., 1.);
-  float tendon = smoothstep(.20, .03, along) + smoothstep(.80, .97, along);
-  if (muscle) {
-    vec2 f = vec2(vFibre.x * .16, along);
-    vec3 dx = dFdx(vView), dy = dFdy(vView), r1 = cross(dy, n), r2 = cross(n, dx);
-    float det = dot(dx, r1);
-    vec3 across = sign(det) * (dFdx(f.x) * r1 + dFdy(f.x) * r2);
-    n = normalize(n - normalize(across + 1e-12) * strands(f, fwidth(f.x)) * vInner.x * (1. - tendon * .6) * (1. + .5 * glow * tight));
-  }
-  vec3 hot = mix(cNeon, cPeak, smoothstep(.15, .95, tight));
-  vec3 base = (muscle ? mix(cMuscle, cMuscle * 1.5 + .07, tendon * .55) : cBody) * (1. - .35 * drama);
+  bool muscle = vState.w >= 0., night = under();
+  vec3 n = normalize(vNormal);
+  float size = px * -vView.z, along = clamp(vFibre.y, 0., 1.), tight = vState.y, id, id2;
+  float tendon = muscle ? smoothstep(.16, .02, along) + smoothstep(.84, .98, along) : 0.;
   // The colour fades out at the edge of a muscle group, so the edge looks smooth
-  float inside = smoothstep(0., .9, vInner.y), lit = max(glow, pick) * inside;
-  base = mix(cBody * (1. - .35 * drama), base, inside);
-  base = mix(base, mix(hot, cNeon, step(glow, .01)), lit * (1. - tendon * .35));
-  vec3 key = normalize(vec3(-.45, .75, .65)), fill = normalize(vec3(.8, .1, .35));
-  float d = max(dot(n, key), 0.), e = max(dot(n, fill), 0.);
-  float spec = pow(max(dot(n, normalize(key + v)), 0.), 42.) * .22;
-  float rim = pow(1. - max(dot(n, v), 0.), 3.);
-  vec3 edge = rim * vec3(.20, .25, .21);
-  // On the home screen the front light dims and two lights behind the figure draw its outline
-  if (drama > 0.) {
-    float right = max(dot(n, normalize(vec3(.95, .25, -.15))), 0.), left = max(dot(n, normalize(vec3(-.95, .35, -.15))), 0.);
-    edge = mix(edge, pow(1. - max(dot(n, v), 0.), 2.) * (right * cRim * 1.5 + left * vec3(.80, .92, .86) * 1.1), drama);
-  }
-  vec3 c = base * (mix(.26, .13, drama) + mix(1., .62, drama) * d + .34 * e + .12 * max(n.y, 0.)) + spec * mix(vec3(1.), base, .4) + mix(edge, rim * hot * .55, lit);
-  // Creases between muscles are dark, ridges catch a little more light
-  c *= clamp(1. - 1.15 * vCrease, .12, 1.12);
-  c += base * lit * .08 * (1. - drama) * clamp(1. - vCrease, .3, 1.);
+  float lit = muscle ? max(vState.x, vState.w) * smoothstep(0., .9, vInner.y) : 0.;
+  // Lines run along the fibres. Bone and skin get rings around them instead.
+  vec2 at = muscle ? vec2(vFibre.x * .16, along * vDrawn.y) : vec2(vRest.y, vRest.x + vRest.z);
+  // Bundles of fibres about 12 mm wide
+  float bundle = muscle ? sin(at.x * 520. + sin(at.y * 14. + vPart * 1.7) * .8 + vPart) : 0.;
+  float light = .5 + .5 * dot(n, normalize(vec3(-.55, .55, .62)));
+  light = smoothstep(.20, 1.02, light) + .18 * max(dot(n, normalize(vec3(.95, -.25, .1))), 0.);
+  light += bundle * .07 * (1. - tendon) + tendon * .16;
+  float cave = max(vCrease, 0.), ridge = max(-vCrease, 0.);
+  float dark = clamp(1. - light + cave * .9 - ridge * .3, 0., 1.);
   // Light runs along the fibres while a muscle pulls
-  float run = smoothstep(.86, 1., sin(along * 15. - time * 5.)) * glow * tight * (1. - tendon);
-  c += mix(cPeak, vec3(1.), .45) * run * .30;
-  c += cNeon * smoothstep(.07, 0., reveal - vHigh);
-  color = vec4(c, 1.);
+  dark -= .30 * smoothstep(.80, 1., sin(at.y * 45. - time * 5.)) * vState.x * tight * (1. - tendon);
+  bool chalk = night && lit < .5;
+  float tone = chalk ? clamp(light - cave * 1.2 + ridge * .3, 0., 1.) : dark;
+  float main1 = engrave(at.x, at.y, size, 6., chalk ? smoothstep(.22, 1.1, tone) * .62 : pow(tone, .75) * .86, id);
+  float cross2 = chalk ? 0. : engrave(at.x * .62 + at.y * .78, at.x, size, 7., smoothstep(.55, 1.05, tone) * .8, id2);
+  float solid = chalk ? 0. : smoothstep(.42, .62, cave);
+  float cover = 1. - (1. - main1) * (1. - cross2) * (1. - solid);
+  cover *= muscle ? inked(along, id) : mix(PENCIL, 1., vDrawn.x);
+  vec3 hot = mix(cNeon, cPeak, smoothstep(.15, .95, tight));
+  vec3 fill = mix(night ? cInk : mix(cPaper, vec3(1.), .7), night ? hot * (.45 + .6 * light) : hot, lit);
+  color = vec4(mix(fill, chalk ? cPaper : cInk, cover), 1.);
+}`;
+
+const OUTLINE = /* glsl */ `
+${GLSL}
+${DRAWN}
+uniform float reveal;
+in float vHigh;
+in vec2 vFibre;
+flat in vec4 vState;
+void main() {
+  if (vHigh > reveal) discard;
+  bool night = under();
+  color = vec4(mix(night ? cInk : cPaper, night ? cPaper : cInk, vState.w < 0. ? mix(PENCIL, 1., vDrawn.x) : inked(vFibre.y, 0.)), 1.);
 }`;
 
 // A see-through outline of the figure, brightest at its edges
 const GHOST = /* glsl */ `
-precision highp float;
-uniform vec3 cNeon;
+${GLSL}
 uniform float ghost;
 in vec3 vView, vNormal;
-out vec4 color;
 void main() {
   float rim = pow(1. - max(dot(normalize(vNormal), normalize(-vView)), 0.), 1.6);
-  color = vec4(cNeon, (.08 + .85 * rim) * ghost);
+  color = vec4(under() ? cNeon : cInk, (.08 + .85 * rim) * ghost);
 }`;
 
 const PICK = /* glsl */ `
@@ -121,40 +129,50 @@ flat in float vPart;
 out vec4 color;
 void main() { color = vec4((vPart + 1.) / 255., vState.w >= 0. ? 1. : 0., 0., 1.); }`;
 
-// How the figure stands when it isn't exercising
-const IDLE = { arm: { u: [0.42, -1, 0.0], f: [0, 0, 1], e: 16, thumb: [0.1, 0, 1] } };
+// Equipment that hands close around
+const HELD = new Set(["barbell", "dumbbells", "kettlebell", "plate", "cable", "band", "towel", "levers", "rail", "wheel", "rope"]);
 
-const hex = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); };
+// How the figure stands when it isn't exercising: on one leg with its palms open, like the figures in old anatomy books
+const LEGS = [{ a: [0.10, 0.085, -0.05], pole: [0.2, 0, 1], out: 14 }, { a: [0.20, 0.085, 0.11], pole: [0.4, 0, 1], out: 26 }];
+export const FRONT = {
+  hip: [-0.02, 0.957, 0], roll: 3, side: -5, twist: 6, head: -3,
+  leg: LEGS[1], arm: { u: [0.24, -1, -0.06], f: [0.15, 0, 1], e: 20, thumb: [1, 0, 0.25], curl: 0.35 },
+  R: { leg: LEGS[0], arm: { u: [0.26, -1, -0.02], f: [0.22, 0, 1], e: 24, thumb: [1, 0, 0.3], curl: 0.3 } },
+};
+// One arm up, which spreads the back
+export const BACK = {
+  hip: [0.02, 0.957, 0], roll: -3, side: 5,
+  leg: LEGS[0], arm: { u: [0.8, 0.62, 0.15], f: [-1, 0.7, 0.1], e: 104, thumb: [-1, 0, 0], curl: 0.9 },
+  R: { leg: LEGS[1], arm: { u: [0.34, -1, 0.05], f: [0.1, 0, 1], e: 30, thumb: [-0.4, 0, 1], curl: 0.5 } },
+};
+
 const ease = (x) => (1 - Math.cos(Math.PI * x)) / 2;
 
 const skinOf = (rig) => new THREE.DataTexture(rig.skin, rig.count, 2, THREE.RGBAFormat, THREE.FloatType);
 
 export class Stage {
-  constructor(canvas, colors) {
+  constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     // Two dots per pixel even on a plain PC screen, or thin fibres and outlines look rough
     this.renderer.setPixelRatio(2);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
-    this.scene.add(new THREE.HemisphereLight(0xdfeadf, 0x0b0d0b, 1.3));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-    sun.position.set(-2, 4, 3);
-    this.scene.add(sun);
     this.view = { yaw: 20, tilt: 6, dist: 4.6, look: [0, 0.92, 0] };
     this.goal = { ...this.view };
-    this.uniforms = {
-      bones: { value: null }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 }, reveal: { value: 99 }, drama: { value: 0 }, cRim: { value: hex(colors.neon) },
-      cBody: { value: hex(colors.body) }, cMuscle: { value: hex(colors.muscle) }, cNeon: { value: hex(colors.neon) }, cPeak: { value: hex(colors.peak) },
-    };
+    this.uniforms = { ...ink, bones: { value: null }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, reveal: { value: 99 } };
     this.props = new THREE.Group();
-    this.scene.add(this.props);
+    // Everything around the figure
+    this.around = new THREE.Group().add(this.props, ground());
+    this.scene.add(this.around);
     this.clock = 0;
     this.playing = false;
     this.picked = new Map();
     this.beat = [];
-    this.idle = pose(IDLE);
-    this.hero = null;
+    this.draw();
+    this.stance = FRONT;
+    this.room = 0;
+    this.idle = pose(FRONT);
     this.pickTarget = new THREE.WebGLRenderTarget(1, 1);
     this.models = {};
   }
@@ -191,22 +209,26 @@ export class Stage {
     const { info, g, rig } = this.models[sex];
     this.info = info;
     this.rig = rig;
-    this.state = new Float32Array(info.parts.length * 4);
-    this.tex = new THREE.DataTexture(this.state, info.parts.length, 1, THREE.RGBAFormat, THREE.FloatType);
+    // Two rows: what each muscle is doing, then how much of it is drawn and how long it is
+    this.state = new Float32Array(info.parts.length * 8);
+    this.tex = new THREE.DataTexture(this.state, info.parts.length, 2, THREE.RGBAFormat, THREE.FloatType);
+    rig.restLen.forEach((l, i) => { this.state[(info.parts.length + i) * 4 + 1] = l; });
     const u = this.uniforms;
     u.bones.value = skinOf(rig);
     u.parts.value = this.tex;
     u.lo.value.fromArray(info.min);
     u.size.value.fromArray(info.size);
     if (!this.body) {
-      const mat = (fragmentShader) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: u, glslVersion: THREE.GLSL3 });
+      const mat = (fragmentShader, extra) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: u, glslVersion: THREE.GLSL3, ...extra });
       this.skin = mat(FRAG);
       this.pickMat = mat(PICK);
       this.body = new THREE.Mesh(g, this.skin);
-      this.body.frustumCulled = false;
+      this.edge = new THREE.Mesh(g, mat(OUTLINE, { defines: { OUTLINE: 1 }, side: THREE.BackSide }));
+      this.body.frustumCulled = this.edge.frustumCulled = false;
       this.scene.add(this.body);
+      this.around.add(this.edge);
     }
-    this.body.geometry = g;
+    this.body.geometry = this.edge.geometry = g;
     if (this.shade) this.scene.remove(this.shade);
     this.shade = null;
     this.setExercise(this.exercise);
@@ -222,7 +244,8 @@ export class Stage {
     this.props.clear();
     this.work = new Float32Array(this.info.parts.length);
     if (!ex) return;
-    this.keys = ex.keys.map((k) => pose(k));
+    const curl = ex.props?.some(([kind, { under } = {}]) => HELD.has(kind) && !under) ? 0.9 : STAND.curl;
+    this.keys = ex.keys.map((k) => pose({ curl, ...k }));
     this.info.parts.forEach((p, i) => {
       const name = Object.keys(ex.works).find((k) => k === p.group || k === p.name);
       if (name && (!ex.only || !p.side || p.side === ex.only)) this.work[i] = ex.works[name];
@@ -277,35 +300,33 @@ export class Stage {
     return mix(k[i], k[i + 1], y - i);
   }
 
-  // The hardest working muscle group and how squeezed it is, 0 stretched to 1 squeezed
-  main() {
+  // How squeezed the hardest working muscle group is, 0 stretched to 1 squeezed
+  tightness() {
     const { parts } = this.info, top = Math.max(...this.work), on = parts.map((_, i) => i).filter((i) => this.work[i] === top);
     const group = parts[on[0]].group, same = on.filter((i) => parts[i].group === group);
     // The muscles that move most say most about the group
     const move = (i) => this.max[i] - this.min[i] + 1e-3, all = same.reduce((s, i) => s + move(i), 0);
-    return [group, same.reduce((s, i) => s + this.state[i * 4 + 1] * move(i), 0) / all];
+    return same.reduce((s, i) => s + this.state[i * 4 + 1] * move(i), 0) / all;
   }
+
+  // How much of each muscle group is inked in, 0 to 1. The ink takes a moment to get there. Groups left out are finished.
+  draw(levels = {}, seconds = 0.6) { this.drawn = levels; this.flow = seconds; }
 
   // Glow per muscle group, 0 to 1. The groups in `beat` pulse instead.
   light(groups, beat = []) { this.picked = new Map(Object.entries(groups)); this.beat = beat; }
 
-  // Dramatic light with a coloured edge, and a pose to stand in: { rim, pose }. Null for the plain look.
-  setHero(hero) {
-    this.hero = hero;
-    if (hero) this.uniforms.cRim.value = hex(hero.rim);
+  // Narrow phones need the camera further back, and so does a short picture with its lowest `room` pixels covered
+  get back() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    return Math.max(h / Math.max(h - this.room, 1), ((this.exercise ? 0.84 : 0.72) * h) / w);
   }
 
-  // Narrow phones need the camera further back
-  get back() { return Math.max(1, ((this.exercise ? 0.84 : 0.72) * this.canvas.clientHeight) / this.canvas.clientWidth); }
-
-  // Stands the figure between `top` and `bottom` pixels, showing `metres` of it from the head down.
-  // On short screens it stays big instead: the legs slip behind the buttons, or the head behind the headline if `low` is set.
-  place(top, bottom, metres, low) {
+  // Stands the figure on the line `floor` pixels from the top, as tall as fits below `top` but between `least` and `most` pixels a metre.
+  // Below `least` it stays that size, and the head goes behind whatever is above it.
+  place(top, floor, least, most) {
     if (!this.info) return;
-    const { clientWidth: w, clientHeight: h } = this.canvas, px = Math.min(Math.max((bottom - top) / metres, w / 1.75), w / 1.3);
-    const head = low ? Math.min(top, bottom - metres * px) : top;
-    const high = 2 * Math.tan(this.camera.fov * Math.PI / 360);
-    Object.assign(this.goal, { dist: h / (px * high * this.back), look: [0, this.info.min[1] + this.info.size[1] - (h / 2 - head) / px, 0] });
+    const h = this.canvas.clientHeight, px = Math.min(Math.max((floor - top) / this.info.size[1], least), most);
+    Object.assign(this.goal, { dist: h / (px * 2 * Math.tan(this.camera.fov * Math.PI / 360) * this.back), look: [0, this.info.min[1] + (floor - h / 2) / px, 0] });
   }
 
   frame(dt) {
@@ -322,11 +343,10 @@ export class Stage {
       p = this.at(this.clock);
     } else {
       const b = Math.sin(this.uniforms.time.value * 1.7);
-      this.idle = mix(this.idle, pose(this.hero?.pose ?? IDLE), Math.min(1, dt * 6));
+      this.idle = mix(this.idle, pose(this.stance), Math.min(1, dt * 6));
       p = { ...this.idle, spine: b * 0.8 - 1, shrug: b * 1.2 };
     }
-    const { drama, time } = this.uniforms, pulse = 0.74 + 0.14 * Math.sin(time.value * 2.6);
-    drama.value += ((this.hero ? 1 : 0) - drama.value) * Math.min(1, dt * 5);
+    const pulse = 0.74 + 0.14 * Math.sin(this.uniforms.time.value * 2.6);
     const len = r.solve(p).measure();
     for (let i = 0; i < n; i++) {
       const part = this.info.parts[i], o = i * 4, muscle = part.group !== "body";
@@ -338,6 +358,8 @@ export class Stage {
       this.state[o + 2] = muscle ? THREE.MathUtils.clamp((1 / Math.sqrt(Math.max(len[i], 0.4)) - 1) * 0.030, -0.006, 0.011) : 0;
       const goal = muscle ? (this.beat.includes(part.group) ? pulse : this.picked.get(part.group) ?? 0) : -1;
       this.state[o + 3] = muscle ? Math.max(0, this.state[o + 3]) + (goal - Math.max(0, this.state[o + 3])) * Math.min(1, dt * 14) : -1;
+      const row = (n + i) * 4, left = (this.drawn[part.group] ?? 1) - this.state[row];
+      this.state[row] += left * Math.min(1, dt * 3 / this.flow);
     }
     this.tex.needsUpdate = this.uniforms.bones.value.needsUpdate = true;
     this.updateProps?.(r, this.clock);
@@ -353,6 +375,13 @@ export class Stage {
     this.aim(dt);
     this.morph?.step(dt);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Puts the figure and its equipment at a point in the rep, 0 to 1, without drawing it
+  pretend(t) {
+    this.rig.solve(this.at(t));
+    this.updateProps(this.rig, t);
+    this.uniforms.bones.value.needsUpdate = true;
   }
 
   // Jump to the exercise's start pose and final camera angle, without easing
@@ -372,11 +401,14 @@ export class Stage {
       this.w = w; this.h = h;
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
+      ink.texel.value.set(2, 2).divide(this.renderer.getDrawingBufferSize(new THREE.Vector2()));
+      ink.px.value = Math.tan(this.camera.fov * Math.PI / 360) * ink.texel.value.y;
     }
     // Keep the figure and its equipment in view on narrow phones
     const dist = v.dist * this.back, a = v.yaw * Math.PI / 180, b = v.tilt * Math.PI / 180;
-    this.camera.position.set(v.look[0] + dist * Math.sin(a) * Math.cos(b), v.look[1] + dist * Math.sin(b), v.look[2] + dist * Math.cos(a) * Math.cos(b));
-    this.camera.lookAt(v.look[0], v.look[1], v.look[2]);
+    const y = v.look[1] - (this.room / h) * dist * Math.tan(this.camera.fov * Math.PI / 360);
+    this.camera.position.set(v.look[0] + dist * Math.sin(a) * Math.cos(b), y + dist * Math.sin(b), v.look[2] + dist * Math.cos(a) * Math.cos(b));
+    this.camera.lookAt(v.look[0], y, v.look[2]);
     this.camera.updateProjectionMatrix();
   }
 
@@ -391,21 +423,68 @@ export class Stage {
 
   hit(clientX, clientY) {
     if (!this.body) return null;
-    const box = this.canvas.getBoundingClientRect(), r = this.renderer, px = new Uint8Array(4);
+    const box = this.canvas.getBoundingClientRect();
     this.camera.setViewOffset(box.width, box.height, clientX - box.left, clientY - box.top, 1, 1);
-    this.props.visible = false;
+    this.around.visible = false;
+    const px = this.read(1, 1);
+    this.around.visible = true;
+    this.camera.clearViewOffset();
+    return this.partIn(px, 0)?.group ?? null;
+  }
+
+  // Draws which part is where instead of the picture, and reads that back
+  read(w, h) {
+    const r = this.renderer, px = new Uint8Array(w * h * 4), alpha = r.getClearAlpha();
+    this.pickTarget.setSize(w, h);
     this.body.material = this.pickMat;
-    const alpha = r.getClearAlpha();
     r.setRenderTarget(this.pickTarget);
     r.setClearAlpha(0);
     r.clear();
     r.render(this.scene, this.camera);
-    r.readRenderTargetPixels(this.pickTarget, 0, 0, 1, 1, px);
+    r.readRenderTargetPixels(this.pickTarget, 0, 0, w, h, px);
     r.setRenderTarget(null);
     r.setClearAlpha(alpha);
     this.body.material = this.skin;
-    this.props.visible = true;
-    this.camera.clearViewOffset();
-    return px[3] && px[1] > 127 ? this.info.parts[px[0] - 1]?.group ?? null : null;
+    return px;
+  }
+  // The muscle a pixel shows. Blue marks equipment.
+  partIn(px, i) { return px[i + 3] && px[i + 1] > 127 && !px[i + 2] ? this.info.parts[px[i] - 1] ?? null : null; }
+
+  // The picture in cells of `cell` pixels: the muscle in each, null for anything else and undefined where it's empty
+  map(cell) {
+    const w = Math.ceil(this.canvas.clientWidth / cell), h = Math.ceil(this.canvas.clientHeight / cell);
+    const hide = this.around.children.filter((o) => o !== this.props && o.visible);
+    hide.forEach((o) => (o.visible = false));
+    const px = this.read(w, h);
+    hide.forEach((o) => (o.visible = true));
+    // The first row is the bottom one
+    return { w, h, at: (x, y) => { const i = ((h - 1 - y) * w + x) * 4; return x >= 0 && y >= 0 && x < w && y < h && px[i + 3] ? this.partIn(px, i) : undefined; } };
+  }
+
+  // The point of a muscle's skin that is nearest to a place on the screen
+  nearest(part, x, y) {
+    const { part: own } = this.body.geometry.attributes, index = this.info.parts.indexOf(part);
+    let best = null, least = Infinity;
+    for (let i = 0; i < own.count; i++) if (own.array[i] === index) {
+      const s = this.spot(i), d = Math.hypot(s.x - x, s.y - y);
+      if (s.front > 0.1 && d < least) { best = i; least = d; }
+    }
+    return best;
+  }
+
+  // Where a point of the skin is on the screen now, in pixels, and how much it faces the camera. The same sums as in VERT.
+  spot(i) {
+    const { position: P, normal: N, joint: J, weight: W } = this.body.geometry.attributes, { skin, count } = this.rig, r = new THREE.Vector4(0, 0, 0, 0), d = new THREE.Vector4(0, 0, 0, 0), q = new THREE.Vector4();
+    for (let k = 0; k < 4; k++) {
+      const j = J.array[i * 4 + k], w = W.array[i * 4 + k];
+      r.addScaledVector(q.fromArray(skin, j * 4), w);
+      d.addScaledVector(q.fromArray(skin, (count + j) * 4), w);
+    }
+    const len = r.length(), turn = new THREE.Quaternion(r.x / len, r.y / len, r.z / len, r.w / len), a = new THREE.Vector3(r.x, r.y, r.z).divideScalar(len), b = new THREE.Vector3(d.x, d.y, d.z).divideScalar(len);
+    const { lo, size } = this.uniforms, at = new THREE.Vector3().fromBufferAttribute(P, i).multiply(size.value).add(lo.value).applyQuaternion(turn);
+    at.add(b.clone().multiplyScalar(turn.w).addScaledVector(a, -d.w / len).add(a.clone().cross(b)).multiplyScalar(2));
+    const front = new THREE.Vector3().fromBufferAttribute(N, i).applyQuaternion(turn).dot(this.camera.position.clone().sub(at).normalize());
+    at.project(this.camera);
+    return { x: (at.x + 1) / 2 * this.canvas.clientWidth, y: (1 - at.y) / 2 * this.canvas.clientHeight, front };
   }
 }

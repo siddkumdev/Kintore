@@ -47,13 +47,30 @@ export function aim(x, dose, last) {
 
 export const REST = { strength: 90, muscle: 60, fitness: 45 };
 
-// Rank of a muscle, by how many times its exercises were finished
-export const RANKS = [["Unranked", 0], ["Bronze", 1], ["Silver", 5], ["Gold", 15], ["Titan", 30]];
-export function rankOf(area, learned) {
-  const have = Object.entries(learned).reduce((n, [id, times]) => n + (BY_ID[id] && areaOf(BY_ID[id].group) === area ? times : 0), 0);
-  const index = RANKS.findLastIndex(([, need]) => have >= need);
-  return { index, name: RANKS[index][0], have, next: RANKS[index + 1] ?? null };
+// Progress is a drawing of the body: every rep adds a line of ink to the muscles it works. A rough guess, made to be fun to watch.
+// Some exercises name a single muscle, such as pec_upper, instead of its group
+const PARTS = { pec: "chest", delt: "shoulders", brachialis: "biceps", serratus: "core", abs: "core", trap: "back", glute: "glutes", tfl: "glutes", rectus: "quads" };
+export function areasOf(x) {
+  const out = {};
+  for (const [name, hard] of Object.entries(x.works)) {
+    const area = areaOf(name) ?? PARTS[name.split("_")[0]];
+    out[area] = Math.max(out[area] ?? 0, hard);
+  }
+  return out;
 }
+// Adds the lines for some reps, or takes them back if `reps` is negative. Three seconds of holding count as one rep.
+export function addInk(ink, x, reps) {
+  for (const [area, hard] of Object.entries(areasOf(x))) ink[area] = Math.max(0, (ink[area] ?? 0) + (reps * hard) / (x.hold ? 3 : 1));
+  return ink;
+}
+// How much of a muscle is drawn, 0 to 1. The first workout draws about a quarter, the rest takes about ten more.
+const QUARTERS = [0, 60, 240, 600, 1200];
+export function drawn(lines = 0) {
+  const i = QUARTERS.findLastIndex((n) => lines >= n);
+  return i === 4 ? 1 : (i + (lines - QUARTERS[i]) / (QUARTERS[i + 1] - QUARTERS[i])) / 4;
+}
+// For people who trained before there was a drawing: about 30 reps for every exercise they finished
+export const inkFrom = (learned) => Object.entries(learned).reduce((ink, [id, times]) => BY_ID[id] ? addInk(ink, BY_ID[id], times * (BY_ID[id].hold ? 90 : 30)) : ink, {});
 
 // Turns the backend's plans, one list per muscle, into a workout. Drops anything the app can't show, that is too hard or that needs other equipment.
 // Null if too little is left.

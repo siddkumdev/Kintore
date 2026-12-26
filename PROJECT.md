@@ -28,12 +28,15 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 ## UI direction
 
 - **A phone app.** Design for a phone held upright. It should never feel like a website, and it must stay uncluttered.
-- The home screen is the body, full screen in dark, dramatic light. Drag over it to light up muscles, tap one for its exercises, drag beside it to turn it.
-- **A huge headline says what today is about,** such as "Leg day done. Chest day is next." `dayPlan()` in `frontend/plan.js` picks it, and today's muscles pulse on the body.
-- **The home screen's colour is the state of the day:** neon for training, orange from 6 pm if the streak is about to end, pale for a finished week.
-- Bottom: Start workout and today's new move. Right side: Scan a machine, Create workout, Profile, Settings.
-- **A reason to open it daily:** one new move a day, a streak that also counts learning on rest days, and trained muscles that keep glowing for a week.
-- **Colours:** black `#0b0d0b`, panel `#181c18`, neon `#b4ff2b`, orange `#ff6a2b`, off-white `#f1f5ee`. On a muscle, neon always means stretched and orange always means squeezed.
+- **An old anatomy book with the menus of a game.** Chosen on Dec 27, because the old look felt like every other fitness app. The big slanted words come from Persona 3 Reload, and the 3D body is drawn in ink like an engraving, with Latin names and figure numbers.
+- **Two voices:** loud slanted capitals (Anek) for names and things to tap, an old book face (IM Fell) for everything that explains. Buttons are words. No icons, cards or rounded corners.
+- **Light, then dark to train.** Pages are paper with black ink. When a set starts, the page sinks into black water, and it comes back up for the rest. Seen from the gym floor, dark means work and light means rest.
+- **The home screen** is the body with the menu beside it: Start, Learn, Scan, Create, Profile, Settings. Below it, a headline says what today is about. `dayPlan()` in `frontend/plan.js` picks it, and today's muscles pulse. Drag over the body to light up muscles, tap one for its exercises, drag beside it to turn it.
+- **The highlighted word is the next thing to do:** Start on a training day, Learn on a rest day. From 6 pm it turns orange if the streak is about to end.
+- **Calm, not flashy.** Nobody looks at the phone during a set, so the start and the end of a workout matter most. No explosions and no full-screen effects.
+- **Progress is a drawing.** A muscle starts as a pencil sketch, and every rep inks in a bit more until it is finished, after about 11 workouts. It is a rough guess that is fun to watch, not a measurement, so never present it as one.
+- **A reason to open it daily:** one new move a day, a streak that also counts learning on rest days, and trained muscles that stay tinted for a week.
+- **Colours:** paper `#f1f5ee`, black `#0b0d0b`, neon `#b4ff2b`, orange `#ff6a2b`. Neon is a highlighter behind black words, never text on paper. On a muscle, neon always means stretched and orange always means squeezed.
 - **Languages:** English first, plus the 10 Indian languages Bulbul speaks.
 - Only commit artwork whose licence allows it. The 3D figures are our own work, so they are fine.
 
@@ -60,7 +63,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Current state
 
-- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
+- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels (in Profile), 11 languages, rest timer, a drawing of the body that fills in with every rep, and a ghost of your last workout that you try to beat by one rep. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`.
 - **Coach's voice, decided on Dec 26:** English uses `ashwin_en_sports_energetic`, chosen from 26 voices. Keep it. The voices for the other 10 languages are not decided yet, because nobody has listened to them.
 - **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, and a short try with the real key on Dec 26 worked: 3 workouts, 2 voice clips and 1 answer, each in under a second. **Not every muscle and language has been tried.** Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: only the English voice has been heard and approved.
@@ -79,14 +82,16 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `frontend/exercises.js` | All exercises: muscles, tips, key poses and equipment |
 | `frontend/coach.js` | What the coach says and when |
 | `frontend/props.js` | Gym equipment |
-| `frontend/stage.js` | Drawing, colours and camera |
+| `frontend/ink.js` | How everything is drawn: ink lines on paper, and white lines on black under water |
+| `frontend/stage.js` | The figure, its colours and the camera |
+| `frontend/labels.js` | Muscle names, with thin lines to the muscles |
 | `frontend/morph.js` | Turns the photo into the 3D machine |
 | `frontend/equipment.json` | Machines the scanner knows and the exercises for each |
 | `design/sheet.html` | Shows any exercise at any moment, to check poses by eye |
 
 - **To add an exercise,** copy a similar line in `exercises.js`. Set `gear` and, for anything extra such as a bench, `with`, because that decides who sees it. Then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
 - **Shoulder muscles** (chest, lats, shoulders) hang on guides strung between the trunk and the arm, so they pull tight when the arm goes up. The shoulder muscle itself wraps the joint, and its far half moves with the arm. Settings are in `SHOULDER` and `WRAP` in `build.py`.
-- **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about a minute. `rig.test.js` checks the result. The surface shape comes from the sculpt, and `stage.js` draws the fibres and darkens the creases with values the script stores for each point.
+- **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about a minute. `rig.test.js` checks the result. The surface shape comes from the sculpt. `stage.js` draws ink lines along the fibres and fills the creases with black, using values the script stores for each point.
 - **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
 
 ## How the backend works

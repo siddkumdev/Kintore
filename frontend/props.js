@@ -1,11 +1,11 @@
 // Gym equipment, built from simple shapes and attached to the figure's hands, feet or the floor.
 import * as THREE from "three";
+import { outlined, solid, wire } from "./ink.js";
 
-const mat = (color, rough = 0.55, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-const STEEL = mat(0xaab4ab, 0.35, 0.6), IRON = mat(0x353c36, 0.6, 0.3), PAD = mat(0x262c27, 0.85, 0), FRAME = mat(0x4a534b, 0.5, 0.4), RUBBER = mat(0x1d221e, 0.9, 0), FLOOR = mat(0x171c18, 1, 0), CLOTH = mat(0xc4ccc2, 0.95, 0);
+const STEEL = solid(0), IRON = solid(0.9), PAD = solid(0.5), FRAME = solid(0.22), CLOTH = solid(0.05);
 const V = (a) => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0);
-const tube = (r, len, m, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, 20), m);
-const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+const tube = (r, len, m, r2 = r) => outlined(new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, 28), m));
+const box = (w, h, d, m) => outlined(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m));
 const along = (o, dir) => o.quaternion.setFromUnitVectors(UP, dir);
 
 // A tube that can be stretched between two moving points
@@ -36,7 +36,7 @@ function dumbbell(size = 1) {
   const g = new THREE.Group();
   g.add(tube(0.015, 0.15, STEEL));
   for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.052 * size, 0.052 * size, 0.075 * size, 6), IRON);
+    const h = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.052 * size, 0.052 * size, 0.075 * size, 6), IRON));
     h.position.y = s * (0.072 + 0.0375 * size);
     g.add(h);
   }
@@ -44,7 +44,7 @@ function dumbbell(size = 1) {
 }
 
 function kettlebell() {
-  const g = new THREE.Group(), ball = new THREE.Mesh(new THREE.SphereGeometry(0.095, 24, 18), IRON), ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.015, 10, 28), STEEL);
+  const g = new THREE.Group(), ball = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.095, 24, 18), IRON)), ring = outlined(new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.015, 10, 28), STEEL));
   ball.position.y = -0.135;
   ring.position.y = -0.025;
   ring.rotation.y = 0;
@@ -56,9 +56,6 @@ export function buildProps(group, ex, rig) {
   const updates = [], put = (o) => (group.add(o), o);
   const mid = () => rig.grip.l.at.clone().add(rig.grip.r.at).multiplyScalar(0.5);
   const span = () => rig.grip.l.at.clone().sub(rig.grip.r.at).normalize();
-  const floor = put(new THREE.Mesh(new THREE.CircleGeometry(1.15, 64), FLOOR));
-  floor.userData.floor = true;
-  floor.rotation.x = -Math.PI / 2;
   const post = (x, y, z, r = 0.025) => { const p = put(tube(r, y, FRAME)); p.position.set(x, y / 2, z); return p; };
 
   const kinds = {
@@ -182,9 +179,7 @@ export function buildProps(group, ex, rig) {
       updates.push(() => { w.position.copy(mid()); a.position.copy(mid()); along(w, span()); along(a, span()); });
     },
     rope() {
-      const pts = 40, g = new THREE.BufferGeometry(), line = put(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xaab4ab })));
-      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((pts + 1) * 3), 3));
-      line.frustumCulled = false;
+      const pts = 40, g = put(wire(pts + 1)).geometry;
       updates.push((t) => {
         const a = rig.grip.l.at, b = rig.grip.r.at, w = -t * Math.PI * 2 + Math.PI / 2;
         for (let i = 0; i <= pts; i++) {

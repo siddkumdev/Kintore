@@ -2,7 +2,7 @@
 
 An AI gym coach for beginners and regulars who want to try new exercises or train new muscle groups. Built for the Sarvam Year-End Hackathon, Hit the Gym track.
 
-<img src="docs/main-screen.png" alt="Home screen: the headline says chest day is done and back day is next, above a 3D body flexing its glowing green back" width="300">
+<img src="docs/main-screen.png" alt="Three screens: the home screen with an ink drawing of the body next to big slanted menu words, a squat set in white lines on black, and the end of a leg day with a progress bar for each muscle" width="900">
 
 ## Run it
 
@@ -43,16 +43,17 @@ Every visitor has a limit per minute and per day, and so does everyone together,
 
 ## What works
 
-- A 3D male or female muscle figure. Drag over it to light up muscles, tap one to see its exercises.
-- 112 exercises, each acted out by the figure. Working muscles glow green while stretched and orange while squeezed.
+- A 3D male or female muscle figure, drawn in ink like an old anatomy book. Drag over it to light up muscles, tap one to see its exercises.
+- 112 exercises, each acted out by the figure. Working muscles turn green while stretched and orange while squeezed.
 - Onboarding in your own language: five quick questions, and the 3D body acts out each answer.
-- Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into particles that rebuild it in 3D, with the figure showing you how to use it.
+- Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into dots of ink that rebuild it in 3D, with the figure showing you how to use it.
 - Workouts that fit your equipment: a full gym, whatever you own at home, or nothing at all. Every muscle has moves in every setup.
 - Ready-made routines that put new exercises first, and your own saved workouts.
 - A set-by-set workout with a rep counter, with a voice coach or visual only.
 - A voice coach who is a friendly gym buddy, and gets strict for the last three reps.
 - A rest timer, and a see-through ghost of your last workout that you try to beat by one rep.
-- One new move to learn every day, a streak, levels, a rank for every muscle, and trained muscles that glow for a week.
+- One new move to learn every day, a streak and levels.
+- Your body is a drawing. Every rep inks in the muscles it worked, until each one is finished.
 - English and 10 Indian languages. Sarvam 105B translated the text.
 
 ## Built, but only tried briefly with a real key
@@ -67,4 +68,4 @@ Read [PROJECT.md](PROJECT.md) first. It has the API contract, how the 3D figure 
 
 ## Credits
 
-We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`).
+We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`). The lettering uses Anek, IM Fell, Tiro and Noto Serif from Google Fonts (Open Font License).

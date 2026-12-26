@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { COACH, coachMoment } from "./coach.js";
-import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, paceOf, rankOf, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, paceOf, areasOf, addInk, drawn, inkFrom, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
 
 const LEVELS = [0, 1, 2];
 
@@ -65,7 +65,10 @@ test("every exercise names muscles that exist on both figures", () => {
     for (const p of parts) if (p.group !== "body") assert.ok(areaOf(p.group), p.group);
     for (const x of LIST) {
       assert.ok(areaOf(x.group), x.id);
-      for (const m of Object.keys(x.works)) assert.ok(known.has(m), `${x.id}: ${m}`);
+      for (const m of Object.keys(x.works)) {
+        assert.ok(known.has(m), `${x.id}: ${m}`);
+        assert.ok(areaOf(parts.find((p) => p.name === m || p.group === m).group) in areasOf(x), `${x.id}: ${m}`);
+      }
     }
   }
 });
@@ -90,11 +93,13 @@ test("each set aims one step past last time, then asks for more weight", () => {
   assert.equal(aim(plank, { sets: 3, reps: 0, secs: 30 }, 30).goal, 35);
 });
 
-test("ranks go up with finished exercises, not with watched ones", () => {
-  assert.equal(rankOf("chest", { "push-up": 0 }).name, "Unranked");
-  assert.equal(rankOf("chest", { "push-up": 1, plank: 9 }).name, "Bronze");
-  assert.equal(rankOf("chest", { "push-up": 3, "bench-press": 2, "old-id": 50 }).name, "Silver");
-  assert.equal(rankOf("chest", { "push-up": 99 }).next, null);
+test("every rep inks in the muscles it works, and taking reps back removes the ink", () => {
+  const ink = addInk({}, BY_ID["push-up"], 10);
+  assert.ok(ink.chest === 10 && ink.triceps > 0 && ink.triceps < 10 && !("quads" in ink));
+  assert.deepEqual(Object.values(addInk(ink, BY_ID["push-up"], -99)).filter(Boolean), []);
+  assert.equal(addInk({}, BY_ID.plank, 30).core, 10);
+  assert.deepEqual([undefined, 0, 30, 60, 150, 240, 600, 1200, 5000].map((n) => drawn(n)), [0, 0, 0.125, 0.25, 0.375, 0.5, 0.75, 1, 1]);
+  assert.equal(drawn(inkFrom({ "push-up": 2, "bench-press": 0, "old-id": 9 }).chest), 0.25);
 });
 
 test("a plan from the backend is checked before it is used", () => {

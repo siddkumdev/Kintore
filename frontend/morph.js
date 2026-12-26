@@ -1,6 +1,7 @@
-// Turns a photo into the 3D machine: the picture breaks into particles that fly onto the machine's surface,
+// Turns a photo into the 3D machine: the picture breaks into dots of ink that fly onto the machine's surface,
 // then the machine and the figure appear from the floor up.
 import * as THREE from "three";
+import { ink } from "./ink.js";
 
 const FLY = 2.8, RISE = 1.1;
 
@@ -21,20 +22,20 @@ void main() {
 }`;
 const FRAG = /* glsl */ `
 precision highp float;
-uniform vec3 neon;
+uniform vec3 cInk;
 uniform float t;
 in vec3 vTint;
 in float vK;
 out vec4 color;
-void main() { color = vec4(mix(vTint, neon, smoothstep(.45, .95, vK)), 1. - smoothstep(.86, 1., t)); }`;
+void main() { color = vec4(mix(vTint, cInk, smoothstep(.35, .85, vK)), 1. - smoothstep(.86, 1., t)); }`;
 
-// Random points spread evenly over the equipment, leaving out the floor
+// Random points spread evenly over the equipment
 function surface(group, count) {
   const tris = [], areas = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   let sum = 0;
   group.updateMatrixWorld(true);
   group.traverse((o) => {
-    if (!o.isMesh || o.userData.floor) return;
+    if (!o.isMesh) return;
     const pos = o.geometry.attributes.position, idx = o.geometry.index;
     for (let i = 0; i < (idx ? idx.count : pos.count); i += 3) {
       [a, b, c].forEach((v, k) => v.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(o.matrixWorld));
@@ -60,7 +61,6 @@ function surface(group, count) {
 export function morph(stage, photo, done) {
   stage.settle();
   const { camera, canvas, renderer, scene, uniforms } = stage, start = photo ? FLY : 0;
-  const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), -0.1);
   let points = null, time = 0;
 
   if (photo) {
@@ -89,7 +89,7 @@ export function morph(stage, photo, done) {
     g.setAttribute("delay", new THREE.BufferAttribute(delay, 1));
     points = new THREE.Points(g, new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, glslVersion: THREE.GLSL3, transparent: true, depthWrite: false,
-      uniforms: { t: { value: 0 }, cell: { value: Math.ceil(cell * renderer.getPixelRatio()) + 1 }, neon: uniforms.cNeon },
+      uniforms: { t: { value: 0 }, cell: { value: Math.ceil(cell * renderer.getPixelRatio()) + 1 }, cInk: ink.cInk },
     }));
     points.frustumCulled = false;
     scene.add(points);
@@ -97,19 +97,17 @@ export function morph(stage, photo, done) {
 
   const end = () => {
     if (points) { scene.remove(points); points.geometry.dispose(); points.material.dispose(); }
-    renderer.clippingPlanes = [];
-    uniforms.reveal.value = 99;
+    ink.rise.value = uniforms.reveal.value = 99;
     stage.morph = null;
   };
-  renderer.clippingPlanes = [plane];
-  uniforms.reveal.value = -1;
+  ink.rise.value = uniforms.reveal.value = -1;
   stage.morph = {
     stop: end,
     step(dt) {
       time += dt;
       const ramp = (a, len) => Math.min(1, Math.max(0, (time - a) / len));
       if (points) points.material.uniforms.t.value = ramp(0, start);
-      plane.constant = -0.1 + 2.5 * ramp(start * 0.62, start * 0.38 || RISE * 0.6);
+      ink.rise.value = -0.1 + 2.5 * ramp(start * 0.62, start * 0.38 || RISE * 0.6);
       uniforms.reveal.value = -0.05 + 2.5 * ramp(start + (photo ? 0 : RISE * 0.5), RISE);
       if (time > start + RISE * 1.5) { end(); done?.(); }
     },
