@@ -2,7 +2,7 @@
 
 An AI gym coach for beginners and regulars who want to try new exercises or train new muscle groups. Built for the Sarvam Year-End Hackathon, Hit the Gym track.
 
-<img src="docs/main-screen.png" alt="Main screen: a 3D body with trained muscles glowing green, workout buttons and today's new move" width="300">
+<img src="docs/main-screen.png" alt="Home screen: the headline says chest day is done and back day is next, above a 3D body flexing its glowing green back" width="300">
 
 ## Run it
 

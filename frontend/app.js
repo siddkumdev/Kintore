@@ -1,4 +1,4 @@
-import { LIST, BY_ID, KIT, AREAS, ROUTINES, RANKS, REST, aim, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, canDo, forUser, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, WEEKS, RANKS, REST, aim, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, canDo, forUser, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
 import { LANGUAGES, setLanguage, t } from "./lang.js";
 import { speak, hush } from "./voice.js";
 import { COACH, coachMoment } from "./coach.js";
@@ -31,6 +31,7 @@ const ICONS = {
   user: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/>',
   gear: '<path d="M4 6h9v2H4zm13 0h3v2h-3zM4 16h3v2H4zm7 0h9v2h-9zM14 4h2v6h-2zM8 14h2v6H8z"/>',
   camera: '<path d="M9 4l-1.5 2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z"/>',
+  list: '<path d="M4 6h3v3H4zm5 0h11v3H9zM4 14h3v3H4zm5 0h11v3H9z"/>',
   turn: '<path d="M12 5V2L7 6l5 4V7a5 5 0 11-5 5H5a7 7 0 107-7z"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -54,7 +55,7 @@ function markToday() { state.days = [...new Set([...state.days, today()])]; }
 
 function litMuscles(picked) {
   const out = {};
-  for (const [area, day] of Object.entries(state.lit)) for (const g of AREAS[area] ?? []) out[g] = 0.15 + 0.45 * glow(day);
+  for (const [area, day] of Object.entries(state.lit)) for (const g of AREAS[area] ?? []) out[g] = 0.06 + 0.2 * glow(day);
   for (const [area, day] of Object.entries(state.lit)) if (!glow(day)) for (const g of AREAS[area] ?? []) out[g] = 0;
   for (const g of AREAS[picked] ?? []) out[g] = 1;
   return out;
@@ -74,10 +75,14 @@ const heading = (title, back = "") => html`${link(back, `${icon("back")}<span cl
 // Each screen fills the header and panel. `figure: false` hides the 3D body.
 let routine = { name: "", ids: [] }, run = null, machines, photo = null, draft = { name: "", ids: [] };
 
+// How the body stands on the home screen. The back shows best with the arms up.
+const POWER = { hip: [0, 0.945, 0], leg: { a: [0.22, 0.085, -0.02], pole: [0.4, 0, 1], out: 20 }, head: -4, arm: { u: [0.42, -1, -0.08], f: [0, 0, 1], e: 34, thumb: [-0.3, 0, 1], curl: 0.9 } };
+const FLEX = { ...POWER, head: 0, arm: { u: [1, 0.22, 0], f: [-0.15, 1, 0.1], e: 112, thumb: [-1, 0, 0], curl: 1 } };
+// The colour says how today is going: go train, hurry, or rest
+const MOODS = { risk: "#ff6a2b", rest: "#dfe6dc" };
+
 // The setup questions. While onboarding, the figure acts out each answer and `note` says what it changes.
-const STAND = { yaw: 14, tilt: 4, dist: 3.35, look: [0, 0.93, 0] };
-const WHOLE = { ...STAND, dist: 3.95 };
-const WEEKS = { 2: ["full", "full"], 3: ["legs", "chest", "back"], 4: ["legs", "chest", "back", "shoulders"], 5: ["legs", "chest", "back", "shoulders", "full"] };
+const WHOLE = { yaw: 14, tilt: 4, dist: 3.95, look: [0, 0.93, 0] };
 const QUESTIONS = [
   {
     key: "body", ask: "Which body should we show?", options: [["male", "Male"], ["female", "Female"]],
@@ -174,17 +179,30 @@ const SCREENS = {
   },
 
   home() {
-    const move = moveOfTheDay(me(), state.learned, today()), done = state.learnedOn === today(), n = streak(state.days);
-    figure(null, STAND);
-    stage.light(litMuscles());
-    $("#rail").innerHTML = link("start", `${icon("play")}${t("Start workout")}`, "main") + link("scan", `${icon("camera")}${t("Scan a machine")}`) + link("create", `${icon("plus")}${t("Create workout")}`) + link("profile", `${icon("user")}${t("Profile")}`) + link("settings", `${icon("gear")}${t("Settings")}`);
+    const p = me(), { next, last, mood } = dayPlan(p, state), { areas, name } = ROUTINES[next], colour = MOODS[mood] ?? "#b4ff2b";
+    const move = state.learnedOn !== today() && moveOfTheDay(p, state.learned, today()), n = streak(state.days), known = Object.keys(state.learned).length;
+    const [lead, say] = {
+      first: [t("First up:"), t(name)], done: [t("{workout} done.", { workout: t(ROUTINES[last ?? next].name) }), t("{workout} is next.", { workout: t(name) })], next: ["", t("{workout} is next.", { workout: t(name) })],
+      back: [t("Welcome back."), t("{workout} is next.", { workout: t(name) })], rest: [t("Week done."), t("Enjoy your rest.")], risk: ["", t("One move saves your streak.")],
+    }[mood];
+    const ids = routineFor(p, areas, state.learned);
+    const card = (path, title, more, main) => link(path, `${icon("play")}<span><b>${title}</b><small>${more}</small></span>`, main ? "main" : "");
+    const train = (main) => html`<div class="go">${card(`mode/${next}`, t("Start workout"), `${MOODS[mood] ? `${t(name)} · ` : ""}${t("{n} exercises, {m} new to you", { n: ids.length, m: ids.filter(isNew).length })}`, main)}${link("start", `${icon("list")}<span class="sr">${t("Pick a workout")}</span>`)}</div>`;
+    const novel = (main) => move ? card(`learn/${move.id}`, t(move.name), t("Today's new move"), main) : `<p class="note">${t(state.learnedOn === today() ? "Learned. Come back tomorrow for the next one." : "You know every move at your level.")} ${t("{n} of {of} moves learned", { n: known, of: LIST.length })}</p>`;
+    // On a rest day, or when the streak is about to end, one new move matters more than a workout
+    const learnFirst = move && MOODS[mood], lit = learnFirst ? [areaOf(move.group)] : areas, [yaw, y] = LOOK[lit[0]];
+    figure(null, { yaw: yaw + 14, tilt: -7 }, { rim: colour, pose: lit[0] === "back" ? FLEX : POWER });
+    target = lit.flatMap((a) => AREAS[a]);
+    explore(null);
+    document.body.dataset.mood = mood;
+    document.body.style.setProperty("--mood", colour);
+    $("#rail").innerHTML = [["scan", "camera", "Scan a machine"], ["create", "plus", "Create workout"], ["profile", "user", "Profile"], ["settings", "gear", "Settings"]].map(([path, i, label]) => link(path, `${icon(i)}<span>${t(label)}</span>`)).join("");
     return {
       top: html`<div class="level">${bar()}</div><div class="streak">${n ? `<b>${n}</b> ${t(n === 1 ? "day streak" : "days in a row")}` : t("Start a streak today")}</div>`,
-      panel: html`
+      panel: html`<h1>${lead ? `<span>${lead}</span>` : ""}${say}</h1>
         <nav class="sr" aria-label="${t("Muscles")}">${Object.keys(AREAS).map((a) => link(`muscle/${a}`, t(AREA_NAMES[a]))).join("")}</nav>
-        ${done || !move
-          ? `<div class="card done"><small>${t("Today's new move")}</small><b>${t(done ? "Learned. Come back tomorrow for the next one." : "You know every move at your level.")}</b><small>${t("{n} of {of} moves learned", { n: Object.keys(state.learned).length, of: LIST.length })}</small></div>`
-          : link(`learn/${move.id}`, `<small>${t("Today's new move")}</small><b>${t(move.name)}</b><small>${t("Watch it, learn it, keep your streak")}</small>${icon("play")}`, "card daily")}`,
+        <div class="stack">${learnFirst ? novel(true) + train(false) : train(mood !== "rest") + novel(false)}</div>`,
+      after: () => layout(y),
     };
   },
 
@@ -396,8 +414,9 @@ function tell(...parts) {
 }
 
 
-function figure(x, view) {
+function figure(x, view, hero = null) {
   wave++;
+  stage.setHero(hero);
   if (stage.info) stage.setExercise(x);
   else stage.exercise = x;
   stage.light({});
@@ -409,7 +428,40 @@ const loadBody = (sex) => stage.load(sex).then(() => true, () => void ($("#tag")
 
 // Muscles light up one step after another while the body turns to show them. Opening a screen or lighting up again stops it.
 const FRONT = [["quads", "calves"], ["core"], ["chest"], ["shoulders"], ["biceps", "forearms"]];
-let wave = 0;
+let wave = 0, target = [];
+
+// The biggest type that fits. Words differ a lot in length between languages.
+function fitText(el, max, high) {
+  let size = max;
+  do el.style.fontSize = `${size}px`; while ((el.scrollWidth > el.clientWidth || el.offsetHeight > high) && (size -= 2) > 17);
+}
+// Home: the headline takes the top, the buttons the bottom, and the body stands between them. `y` is the height of today's muscle.
+let focus = 1;
+function layout(y = focus) {
+  focus = y;
+  const box = $("#stage"), h = box.clientHeight, title = $("[data-screen=home] #panel h1");
+  if (!title) return;
+  const main = $("#panel .main b"), rail = $("#rail");
+  fitText(title, 92, h * 0.25);
+  if (main) fitText(main, 32, 36);
+  const foot = $("#panel .stack").offsetHeight + 16, end = title.offsetTop + title.offsetHeight;
+  box.style.setProperty("--foot", `${foot}px`);
+  // Only icons where the labels are long or would run into the headline
+  rail.classList.remove("bare");
+  rail.classList.toggle("bare", rail.offsetTop < end || [...rail.querySelectorAll("span")].some((s) => s.offsetHeight > 32));
+  stage.place(end + 14, h - foot, y < 1 ? 1.6 : 1.35, y < 1);
+}
+window.addEventListener("resize", () => layout());
+document.fonts.ready.then(() => layout());
+
+// While a finger is on a muscle, its name takes the headline's place and the buttons fade
+function explore(area) {
+  const tag = $("#tag");
+  stage.light(litMuscles(area), area ? [] : target);
+  document.body.classList.toggle("exploring", !!area);
+  tag.innerHTML = area ? `${t(AREA_NAMES[area])}<small>${t(rankOf(area, state.learned).name)}</small>` : "";
+  if (area) fitText(tag, 92, 200);
+}
 async function lightUp(steps, every = 650) {
   const mine = ++wave, lit = {};
   stage.light(lit);
@@ -606,6 +658,7 @@ async function render() {
   $("#ask").open && $("#ask").close();
   screen = name;
   $("#tag").textContent = "";
+  document.body.classList.remove("exploring");
   $("#stage").classList.remove("building");
   const s = await SCREENS[name](arg);
   if (!s || mine !== latest) return;
@@ -619,6 +672,7 @@ async function render() {
   $("#panel").scrollTop = 0;
   $("#turn").innerHTML = `${icon("turn")}<span class="sr">${t("Turn around")}</span>`;
   $("#strain .ends").innerHTML = `<span>${t("Stretch")}</span><span>${t("Squeeze")}</span>`;
+  s.after?.();
 }
 $("#panel").onclick = (e) => { const b = e.target.closest("[data-do]"); if (b) actions.do[b.dataset.do](); };
 $("#panel").onsubmit = (e) => { e.preventDefault(); actions.do[e.target.dataset.submit](new FormData(e.target)); };
@@ -634,8 +688,7 @@ function hover(e) {
   const area = areaOf(stage.pick(e.clientX, e.clientY));
   if (area === hovered) return;
   hovered = area;
-  stage.light(litMuscles(area));
-  $("#tag").innerHTML = area ? `${t(AREA_NAMES[area])}<small>${t(rankOf(area, state.learned).name)}</small>` : "";
+  explore(area);
   if (area && drag) navigator.vibrate?.(8);
 }
 canvas.onpointerdown = (e) => {
@@ -648,9 +701,10 @@ canvas.onpointermove = (e) => {
   if (drag?.spin) stage.goal.yaw = drag.yaw - (e.clientX - drag.x) * 0.6;
   else if (screen === "home" && (drag || e.pointerType === "mouse")) hover(e);
 };
-canvas.onpointerup = () => { if (drag && !drag.spin && hovered) go(`muscle/${hovered}`); drag = hovered = null; };
-canvas.onpointercancel = () => { drag = hovered = null; };
-canvas.onpointerleave = () => { if (screen === "home" && !drag) { hovered = null; stage.light(litMuscles()); $("#tag").textContent = ""; } };
+const letGo = () => { drag = hovered = null; if (screen === "home") explore(null); };
+canvas.onpointerup = () => { const picked = drag && !drag.spin && hovered; letGo(); if (picked) go(`muscle/${picked}`); };
+canvas.onpointercancel = letGo;
+canvas.onpointerleave = () => { if (!drag) letGo(); };
 $("#turn").onclick = () => { stage.goal.yaw += 180; };
 
 let last = performance.now();

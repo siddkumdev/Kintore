@@ -28,8 +28,10 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 ## UI direction
 
 - **A phone app.** Design for a phone held upright. It should never feel like a website, and it must stay uncluttered.
-- The home screen is the body. Drag over it to light up muscles, tap one for its exercises, drag beside it to turn it.
-- Right side: Start workout, Scan a machine, Create workout, Profile, Settings.
+- The home screen is the body, full screen in dark, dramatic light. Drag over it to light up muscles, tap one for its exercises, drag beside it to turn it.
+- **A huge headline says what today is about,** such as "Leg day done. Chest day is next." `dayPlan()` in `frontend/plan.js` picks it, and today's muscles pulse on the body.
+- **The home screen's colour is the state of the day:** neon for training, orange from 6 pm if the streak is about to end, pale for a finished week.
+- Bottom: Start workout and today's new move. Right side: Scan a machine, Create workout, Profile, Settings.
 - **A reason to open it daily:** one new move a day, a streak that also counts learning on rest days, and trained muscles that keep glowing for a week.
 - **Colours:** black `#0b0d0b`, panel `#181c18`, neon `#b4ff2b`, orange `#ff6a2b`, off-white `#f1f5ee`. On a muscle, neon always means stretched and orange always means squeezed.
 - **Languages:** English first, plus the 10 Indian languages Bulbul speaks.

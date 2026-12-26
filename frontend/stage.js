@@ -40,8 +40,8 @@ void main() {
 
 const FRAG = /* glsl */ `
 precision highp float;
-uniform vec3 cBody, cMuscle, cNeon, cPeak;
-uniform float time, reveal;
+uniform vec3 cBody, cMuscle, cNeon, cPeak, cRim;
+uniform float time, reveal, drama;
 in float vHigh;
 in vec3 vView, vNormal;
 in vec2 vFibre;
@@ -65,15 +65,21 @@ void main() {
     n = normalize(abs(det) * n - g * 6.);
   }
   vec3 hot = mix(cNeon, cPeak, smoothstep(.15, .95, tight));
-  vec3 base = muscle ? mix(cMuscle, cMuscle * 1.5 + .07, tendon * .55) : cBody;
+  vec3 base = (muscle ? mix(cMuscle, cMuscle * 1.5 + .07, tendon * .55) : cBody) * (1. - .35 * drama);
   float lit = max(glow, pick);
   base = mix(base, mix(hot, cNeon, step(glow, .01)), lit * (1. - tendon * .35));
   vec3 key = normalize(vec3(-.45, .75, .65)), fill = normalize(vec3(.8, .1, .35));
   float d = max(dot(n, key), 0.), e = max(dot(n, fill), 0.);
   float spec = pow(max(dot(n, normalize(key + v)), 0.), 42.) * .22;
   float rim = pow(1. - max(dot(n, v), 0.), 3.);
-  vec3 c = base * (.26 + 1.0 * d + .34 * e + .12 * max(n.y, 0.)) + spec * mix(vec3(1.), base, .4) + rim * mix(vec3(.20, .25, .21), hot * .55, lit);
-  c += base * lit * .28;
+  vec3 edge = rim * vec3(.20, .25, .21);
+  // On the home screen the front light dims and two lights behind the figure draw its outline
+  if (drama > 0.) {
+    float right = max(dot(n, normalize(vec3(.95, .25, -.15))), 0.), left = max(dot(n, normalize(vec3(-.95, .35, -.15))), 0.);
+    edge = mix(edge, pow(1. - max(dot(n, v), 0.), 2.) * (right * cRim * 1.5 + left * vec3(.80, .92, .86) * 1.1), drama);
+  }
+  vec3 c = base * (mix(.26, .13, drama) + mix(1., .62, drama) * d + .34 * e + .12 * max(n.y, 0.)) + spec * mix(vec3(1.), base, .4) + mix(edge, rim * hot * .55, lit);
+  c += base * lit * .28 * (1. - drama);
   // Light runs along the fibres while a muscle pulls
   float run = smoothstep(.86, 1., sin(along * 15. - time * 5.)) * glow * tight * (1. - tendon);
   c += mix(cPeak, vec3(1.), .45) * run * .30;
@@ -100,6 +106,9 @@ flat in float vPart;
 out vec4 color;
 void main() { color = vec4((vPart + 1.) / 255., vState.w >= 0. ? 1. : 0., 0., 1.); }`;
 
+// How the figure stands when it isn't exercising
+const IDLE = { arm: { u: [0.42, -1, 0.0], f: [0, 0, 1], e: 16, thumb: [0.1, 0, 1] } };
+
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); };
 const ease = (x) => (1 - Math.cos(Math.PI * x)) / 2;
 
@@ -119,7 +128,7 @@ export class Stage {
     this.view = { yaw: 20, tilt: 6, dist: 4.6, look: [0, 0.92, 0] };
     this.goal = { ...this.view };
     this.uniforms = {
-      bones: { value: null }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 }, reveal: { value: 99 },
+      bones: { value: null }, parts: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, time: { value: 0 }, reveal: { value: 99 }, drama: { value: 0 }, cRim: { value: hex(colors.neon) },
       cBody: { value: hex(colors.body) }, cMuscle: { value: hex(colors.muscle) }, cNeon: { value: hex(colors.neon) }, cPeak: { value: hex(colors.peak) },
     };
     this.props = new THREE.Group();
@@ -127,6 +136,9 @@ export class Stage {
     this.clock = 0;
     this.playing = false;
     this.picked = new Map();
+    this.beat = [];
+    this.idle = pose(IDLE);
+    this.hero = null;
     this.pickTarget = new THREE.WebGLRenderTarget(1, 1);
     this.models = {};
   }
@@ -253,8 +265,27 @@ export class Stage {
     return [group, same.reduce((s, i) => s + this.state[i * 4 + 1] * move(i), 0) / all];
   }
 
-  // Glow per muscle group, 0 to 1
-  light(groups) { this.picked = new Map(Object.entries(groups)); }
+  // Glow per muscle group, 0 to 1. The groups in `beat` pulse instead.
+  light(groups, beat = []) { this.picked = new Map(Object.entries(groups)); this.beat = beat; }
+
+  // Dramatic light with a coloured edge, and a pose to stand in: { rim, pose }. Null for the plain look.
+  setHero(hero) {
+    this.hero = hero;
+    if (hero) this.uniforms.cRim.value = hex(hero.rim);
+  }
+
+  // Narrow phones need the camera further back
+  get back() { return Math.max(1, ((this.exercise ? 0.84 : 0.72) * this.canvas.clientHeight) / this.canvas.clientWidth); }
+
+  // Stands the figure between `top` and `bottom` pixels, showing `metres` of it from the head down.
+  // On short screens it stays big instead: the legs slip behind the buttons, or the head behind the headline if `low` is set.
+  place(top, bottom, metres, low) {
+    if (!this.info) return;
+    const { clientWidth: w, clientHeight: h } = this.canvas, px = Math.min(Math.max((bottom - top) / metres, w / 1.75), w / 1.3);
+    const head = low ? Math.min(top, bottom - metres * px) : top;
+    const high = 2 * Math.tan(this.camera.fov * Math.PI / 360);
+    Object.assign(this.goal, { dist: h / (px * high * this.back), look: [0, this.info.min[1] + this.info.size[1] - (h / 2 - head) / px, 0] });
+  }
 
   frame(dt) {
     if (!this.body || !this.canvas.clientWidth) return;
@@ -270,8 +301,11 @@ export class Stage {
       p = this.at(this.clock);
     } else {
       const b = Math.sin(this.uniforms.time.value * 1.7);
-      p = pose({ spine: b * 0.8 - 1, shrug: b * 1.2, arm: { u: [0.42, -1, 0.0], f: [0, 0, 1], e: 16, thumb: [0.1, 0, 1] } });
+      this.idle = mix(this.idle, pose(this.hero?.pose ?? IDLE), Math.min(1, dt * 6));
+      p = { ...this.idle, spine: b * 0.8 - 1, shrug: b * 1.2 };
     }
+    const { drama, time } = this.uniforms, pulse = 0.74 + 0.14 * Math.sin(time.value * 2.6);
+    drama.value += ((this.hero ? 1 : 0) - drama.value) * Math.min(1, dt * 5);
     const len = r.solve(p).measure();
     for (let i = 0; i < n; i++) {
       const part = this.info.parts[i], o = i * 4, muscle = part.group !== "body";
@@ -281,7 +315,7 @@ export class Stage {
       this.state[o] = ex ? this.work[i] : 0;
       this.state[o + 1] = tight;
       this.state[o + 2] = muscle ? THREE.MathUtils.clamp((1 / Math.sqrt(Math.max(len[i], 0.4)) - 1) * 0.030, -0.006, 0.011) : 0;
-      const goal = muscle ? this.picked.get(part.group) ?? 0 : -1;
+      const goal = muscle ? (this.beat.includes(part.group) ? pulse : this.picked.get(part.group) ?? 0) : -1;
       this.state[o + 3] = muscle ? Math.max(0, this.state[o + 3]) + (goal - Math.max(0, this.state[o + 3])) * Math.min(1, dt * 14) : -1;
     }
     this.tex.needsUpdate = this.uniforms.bones.value.needsUpdate = true;
@@ -319,7 +353,7 @@ export class Stage {
       this.camera.aspect = w / h;
     }
     // Keep the figure and its equipment in view on narrow phones
-    const dist = v.dist * Math.max(1, (this.exercise ? 0.84 : 0.72) / (w / h)), a = v.yaw * Math.PI / 180, b = v.tilt * Math.PI / 180;
+    const dist = v.dist * this.back, a = v.yaw * Math.PI / 180, b = v.tilt * Math.PI / 180;
     this.camera.position.set(v.look[0] + dist * Math.sin(a) * Math.cos(b), v.look[1] + dist * Math.sin(b), v.look[2] + dist * Math.cos(a) * Math.cos(b));
     this.camera.lookAt(v.look[0], v.look[1], v.look[2]);
     this.camera.updateProjectionMatrix();

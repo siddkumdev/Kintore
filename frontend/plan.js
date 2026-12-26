@@ -15,6 +15,9 @@ export const ROUTINES = {
   full: { name: "Full body", areas: ["quads", "chest", "back", "shoulders", "core"] },
 };
 
+// An example week for each number of training days
+export const WEEKS = { 2: ["full", "full"], 3: ["legs", "chest", "back"], 4: ["legs", "chest", "back", "shoulders"], 5: ["legs", "chest", "back", "shoulders", "full"] };
+
 const SCHEME = { strength: { sets: 4, reps: 6 }, muscle: { sets: 3, reps: 10 }, fitness: { sets: 2, reps: 15 } };
 export const DEFAULT_PROFILE = { body: "male", level: 0, days: 3, goal: "fitness", place: "gym", own: [] };
 
@@ -119,5 +122,21 @@ export const glow = (day, now = new Date()) => {
   const age = Math.round((back(now, 0) - new Date(`${day}T00:00`)) / 864e5);
   return Math.max(0, 1 - age / 7);
 };
+
+// What today is about, for the home screen. `next` is the workout whose muscles rested longest, `last` the one just finished.
+// shortcut: goes by muscles, so the full-body day of a 5-day week is never suggested; save finished routines if people miss it
+export function dayPlan({ days: goal }, { lit = {}, days = [], trainedDays = [] }, now = new Date()) {
+  const rested = (k) => ROUTINES[k].areas.map((a) => lit[a] ?? "").sort().at(-1);
+  const next = WEEKS[goal].reduce((a, b) => (rested(b) < rested(a) ? b : a));
+  const latest = Object.values(lit).sort().at(-1);
+  // Full body first, because it includes every muscle of a shoulder day
+  const last = latest && Object.keys(ROUTINES).reverse().find((k) => ROUTINES[k].areas.every((a) => lit[a] === latest));
+  const mood = now.getHours() >= 18 && streak(days, now) && !days.includes(dayKey(now)) ? "risk"
+    : daysThisWeek(trainedDays, now) >= goal ? "rest"
+    : !latest ? "first"
+    : !glow(latest, now) ? "back"
+    : last && last !== next ? "done" : "next";
+  return { next, last, mood };
+}
 
 export { LIST, BY_ID, KIT };

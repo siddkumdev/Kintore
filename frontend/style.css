@@ -14,7 +14,7 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding-bottom:
 #top { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; }
 #top h1 { flex: 1; font-size: 28px; overflow-wrap: anywhere; }
 .level { display: flex; align-items: center; gap: 10px; flex: 1; }
-.level b { font-size: 20px; }
+.level b { font-size: 20px; white-space: nowrap; }
 .plates { display: flex; align-items: center; gap: 3px; height: 30px; padding: 0 5px; background: linear-gradient(var(--quiet), var(--quiet)) center / 100% 3px no-repeat; }
 .plates i { width: 6px; height: 14px; border-radius: 2px; background: var(--line); }
 .plates i.on { height: 28px; background: var(--neon); }
@@ -24,12 +24,7 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding-bottom:
 #stage { position: relative; flex: 1; min-height: 0; }
 #view, #photo, #photo canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #view { touch-action: none; }
-[data-screen=home] #view { width: calc(100% - 92px); cursor: pointer; }
-#rail { display: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 88px; flex-direction: column; gap: 10px; }
-[data-screen=home] #rail { display: flex; }
-#rail a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 72px; padding: 8px 4px; border-radius: 16px; background: var(--panel); font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; }
-#rail a.main { min-height: 104px; background: var(--neon); color: var(--bg); font-size: 15px; }
-#rail a.main svg { width: 34px; height: 34px; }
+#rail { display: none; }
 #turn { position: absolute; left: 12px; bottom: 12px; }
 #tag { position: absolute; left: 16px; top: 4px; color: var(--neon); font-size: 32px; pointer-events: none; }
 button.round, .round { display: grid; min-height: 0; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--panel); color: var(--ink); flex: none; }
@@ -150,3 +145,45 @@ dialog button:not(.main) { background: var(--line); }
 .chips button { width: auto; min-height: 44px; padding: 8px 14px; font-size: 15px; }
 .answer { min-height: 1.4em; margin: 12px 0; }
 @media (prefers-reduced-motion: reduce) { #photo i { animation: none; top: 45%; } button.ready { animation: none; box-shadow: 0 0 0 4px var(--ink); } }
+
+/* Home: the body fills the screen, with the headline above it and the buttons below. --mood says how today is going, --foot is the height of the buttons. */
+[data-screen=home] { position: relative; }
+[data-screen=home] #top { position: relative; z-index: 2; pointer-events: none; }
+[data-screen=home] #top :is(.streak b, .plates i.on) { color: var(--mood); }
+[data-screen=home] .plates i.on { background: var(--mood); }
+[data-screen=home] #stage { position: absolute; inset: 0; background: radial-gradient(circle at 44% 52%, color-mix(in srgb, var(--mood) 20%, transparent), transparent 62%); }
+/* Keeps the text under the buttons readable over the legs */
+[data-screen=home] #stage::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--foot) + 30px); background: linear-gradient(transparent, var(--bg) 70%); pointer-events: none; transition: opacity 0.2s; }
+.exploring #stage::after { opacity: 0; }
+/* Wider than the screen, so the body stands a little left of the buttons */
+[data-screen=home] #view { left: -48px; width: calc(100% + 48px); cursor: pointer; }
+[data-screen=home] #panel { display: flex; z-index: 1; flex: 1; flex-direction: column; justify-content: space-between; max-height: none; min-height: 0; padding: 0 16px 16px; overflow: visible; pointer-events: none; }
+[data-screen=home] #panel :is(a, nav) { pointer-events: auto; }
+[data-screen=home] :is(#panel h1, #tag) { font-weight: 800; line-height: 0.9; letter-spacing: -0.01em; text-wrap: balance; }
+[data-screen=home]:not(:lang(en)) :is(#panel h1, #tag) { line-height: 1.12; letter-spacing: 0; }
+[data-screen=home] #panel h1 { transition: opacity 0.15s; }
+#panel h1 span { display: block; color: var(--quiet); }
+[data-screen=home] #tag { position: absolute; left: 16px; right: 16px; top: 64px; }
+[data-screen=home] .stack { grid-template-columns: minmax(0, 1fr); gap: 8px; transition: opacity 0.2s; }
+[data-screen=home] .stack a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); line-height: 1.2; }
+[data-screen=home] .stack b { display: block; font: 700 22px/1.1 "Barlow Condensed", Barlow, "Noto Sans", sans-serif; }
+[data-screen=home] .stack svg { color: var(--mood); }
+[data-screen=home] .stack a.main { min-height: 76px; border-radius: 22px; background: var(--neon); color: var(--bg); }
+[data-screen=home][data-mood=risk] .stack a.main { background: var(--hot); }
+[data-screen=home] .stack a.main :is(small, svg) { color: inherit; }
+[data-screen=home] .stack a.main svg { width: 40px; height: 40px; }
+[data-screen=home] .stack a.main b { font-size: 32px; font-weight: 800; }
+[data-screen=home] .stack .note { padding: 6px 4px 0; font-size: 14px; text-align: center; }
+[data-screen=home] .stack a > span { min-width: 0; }
+.go { display: flex; gap: 8px; }
+.go a:first-child { flex: 1; min-width: 0; }
+.go a:last-child { justify-content: center; width: 60px; padding: 0; }
+[data-screen=home] #rail { display: flex; position: absolute; right: 8px; bottom: calc(var(--foot) + 14px); width: min-content; min-width: 72px; flex-direction: column; gap: 10px; transition: opacity 0.2s; }
+#rail a { display: grid; justify-items: center; gap: 3px; font-size: 12px; font-weight: 600; line-height: 1.1; text-align: center; text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg); }
+#rail svg { width: 46px; height: 46px; padding: 11px; border-radius: 50%; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+#rail.bare { right: 16px; min-width: 0; }
+#rail.bare span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-screen=home] #turn { bottom: calc(var(--foot) + 14px); }
+.exploring #panel h1 { opacity: 0; }
+.exploring :is(.stack, #rail, #turn) { opacity: 0.15; }
+@media (prefers-reduced-motion: reduce) { [data-screen=home] * { transition: none !important; } }

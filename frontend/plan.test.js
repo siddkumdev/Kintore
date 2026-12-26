@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { COACH, coachMoment } from "./coach.js";
-import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, rankOf, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, rankOf, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
 
 const LEVELS = [0, 1, 2];
 
@@ -139,4 +139,25 @@ test("a streak survives until the day is over", () => {
 test("trained muscles fade over a week", () => {
   assert.equal(glow("2026-12-25", new Date(2026, 11, 25, 22)), 1);
   assert.equal(glow("2026-12-18", new Date(2026, 11, 25)), 0);
+});
+
+test("the home screen knows what today is about", () => {
+  // Saturday noon and evening
+  const noon = new Date(2026, 11, 26, 12), night = new Date(2026, 11, 26, 20), today = "2026-12-26", before = "2026-12-25";
+  const on = (day, ...keys) => Object.fromEntries(keys.flatMap((k) => ROUTINES[k].areas).map((a) => [a, day]));
+  const plan = (days, state, now = noon) => { const { next, last, mood } = dayPlan({ days }, state, now); return [mood, next, last]; };
+  assert.deepEqual(plan(3, {}), ["first", "legs", undefined]);
+  assert.deepEqual(plan(3, { lit: on(today, "legs") }), ["done", "chest", "legs"]);
+  assert.deepEqual(plan(3, { lit: { ...on("2026-12-24", "legs"), ...on(before, "chest") } }), ["done", "back", "chest"]);
+  assert.deepEqual(plan(4, { lit: { ...on("2026-12-22", "legs"), ...on("2026-12-23", "chest"), ...on("2026-12-24", "back"), ...on(before, "shoulders") } }), ["done", "legs", "shoulders"]);
+  assert.deepEqual(plan(2, { lit: on(before, "full") }), ["next", "full", "full"]);
+  // Half a workout doesn't count as done
+  assert.deepEqual(plan(3, { lit: { quads: before } }), ["next", "chest", undefined]);
+  assert.equal(plan(3, { lit: on("2026-12-10", "legs") })[0], "back");
+  assert.equal(plan(3, { lit: on(before, "legs"), trainedDays: ["2026-12-21", "2026-12-23", before] })[0], "rest");
+  // A streak is only at risk in the evening, and only until something is done
+  assert.equal(plan(3, { days: [before] }, night)[0], "risk");
+  assert.equal(plan(3, { days: [before] })[0], "first");
+  assert.equal(plan(3, { days: [before, today] }, night)[0], "first");
+  assert.equal(plan(3, {}, night)[0], "first");
 });
