@@ -29,10 +29,13 @@ SHOULDER = {
     "pec_upper": (.35, .25, 1.6), "pec_mid": (.15, .25, 1.6), "pec_lower": (.05, .25, 1.6),
     "lat_upper": (.20, .30, 1.6), "lat_mid": (.05, .35, 1.6), "lat_lower": (0, .35, 1.6),
     "teres": (.75, .10, 1.4), "infraspinatus": (.85, .10, 1.4),
-    "delt_front": (1, .05, 1.2), "delt_side": (1, .05, 1.2), "delt_rear": (1, .05, 1.2),
 }
+# The shoulder muscle wraps the joint, so it swings from the shoulder blade over to the arm instead: from where to where along it
+WRAP = (-.2, .6)
+SHOULDER |= {name: (1, *WRAP) for name in ("delt_front", "delt_side", "delt_rear")}
 # Guides sit at these points along each of them. rig.js strings the guides between the muscle's two attachments.
 GUIDES = (.3, .5, .72, .95)
+WRAP_GUIDES = (.3, .5)
 
 class Part:
     def __init__(self, name, group, kind, pts, out, bones):
@@ -318,11 +321,17 @@ def main():
         first[i] = len(guides)
         _, leave, power = SHOULDER[p.name]
         flip = FLIP if s < 0 else np.ones(3)
-        for t in GUIDES:
+        wrap = p.group == "shoulders"
+        for t in WRAP_GUIDES if wrap else GUIDES:
             at = lambda arr: np.array([np.interp(t * p.s[-1], p.s, arr[:, k]) for k in range(3)]) * flip
-            go = max((t - leave) / (1 - leave), 0)
-            guides.append({"at": at(p.p).round(5).tolist(), "along": (at(p.tan) * p.s[-1]).round(5).tolist(), "tip": (p.p[-1] * flip).round(5).tolist(),
-                           "pull": round(go ** power, 4), "rise": round(power * go ** (power - 1) / (1 - leave), 4), "arm": bid[full("upperArm", s)],
+            if wrap:
+                go = np.clip((t - leave) / (power - leave), 0, 1)
+                pull, rise = go * go * (3 - 2 * go), 6 * go * (1 - go) / (power - leave)
+            else:
+                go = max((t - leave) / (1 - leave), 0)
+                pull, rise = go ** power, power * go ** (power - 1) / (1 - leave)
+            guides.append({**({"wrap": True} if wrap else {}), "at": at(p.p).round(5).tolist(), "along": (at(p.tan) * p.s[-1]).round(5).tolist(), "tip": (p.p[-1] * flip).round(5).tolist(),
+                           "pull": round(float(pull), 4), "rise": round(float(rise), 4), "arm": bid[full("upperArm", s)],
                            "trunk": [[bid[b], round(float(w[0]), 4)] for b, w in trunk(p, s, at(p.p)[None]).items() if w[0] > 0]})
     Wt = np.zeros((n, len(names) + len(guides)))
     for i, (p, s) in enumerate(parts):
@@ -336,18 +345,17 @@ def main():
         if p.name in SHOULDER:
             # Between two knots a vertex blends the two guides. Below the first one it stays with the trunk.
             along = p.eval(x[m] * FLIP if s < 0 else x[m], True)[2]
-            knots = [.1, *GUIDES]
+            # The shoulder muscle's far half is on the arm itself. The others only hang from it, or they would flare out when it goes up.
+            wrap = p.group == "shoulders"
+            knots = [.1, *WRAP_GUIDES, WRAP[1] + .05] if wrap else [.1, *GUIDES]
             hat = [np.interp(along, knots, np.eye(len(knots))[k]) for k in range(len(knots))]
             Wt[m] = 0
             for bone, w in trunk(p, s, x[m]).items():
                 Wt[m, bid[bone]] = hat[0] * w
-            for k in range(len(GUIDES)):
+            for k in range(len(WRAP_GUIDES if wrap else GUIDES)):
                 Wt[m, len(names) + first[i] + k] = hat[k + 1]
-            if p.group == "shoulders":
-                # Its end follows the arm itself. A vertex can only follow 4 things, and here three muscles meet.
-                # Not for the chest and back: they would flare out when the arm goes up.
+            if wrap:
                 Wt[m, bid[full("upperArm", s)]] = hat[-1]
-                Wt[m, len(names) + first[i] + len(GUIDES) - 1] = 0
     Wt /= Wt.sum(1, keepdims=True)
     e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     e = np.concatenate([e, e[:, ::-1]])

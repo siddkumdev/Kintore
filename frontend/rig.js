@@ -121,17 +121,19 @@ export class Rig {
     this.skin.set([t.x * q.w + t.y * q.z - t.z * q.y, t.y * q.w + t.z * q.x - t.x * q.z, t.z * q.w + t.x * q.y - t.y * q.x, -(t.x * q.x + t.y * q.y + t.z * q.z)], (this.count + i) * 4);
   }
 
-  // Muscles from the trunk to the arm hang between their two ends, so they pull tight instead of folding when the arm goes up
+  // Muscles from the trunk to the arm hang between their two ends, so they pull tight instead of folding when the arm goes up.
+  // The shoulder muscle wraps the joint instead: along it, every point moves over from the shoulder blade's motion to the arm's.
   guide(g, i) {
-    const base = new Vector4(0, 0, 0, 0), at = new V3(), tip = new V3(), p = new V3();
+    const base = new Vector4(0, 0, 0, 0), at = new V3(), tip = new V3(), p = new V3(), end = g.wrap ? g.at : g.tip;
     for (const [bone, w] of g.trunk) {
       base.addScaledVector(this.turns[bone], w);
       at.addScaledVector(p.copy(g.at).applyMatrix4(this.matrices[bone]), w);
-      tip.addScaledVector(p.copy(g.tip).applyMatrix4(this.matrices[bone]), w);
+      tip.addScaledVector(p.copy(end).applyMatrix4(this.matrices[bone]), w);
     }
     base.normalize();
-    const pull = g.tip.clone().applyMatrix4(this.matrices[g.arm]).sub(tip);
-    const heading = g.along.clone().applyQuaternion(base).addScaledVector(pull, g.rise).normalize();
+    const pull = end.clone().applyMatrix4(this.matrices[g.arm]).sub(tip), heading = g.along.clone().applyQuaternion(base);
+    if (g.wrap) heading.lerp(p.copy(g.along).applyQuaternion(this.turns[g.arm]), g.pull);
+    heading.addScaledVector(pull, g.rise).normalize();
     const mid = base.multiplyScalar(1 - g.pull).addScaledVector(this.turns[g.arm], g.pull).normalize();
     const q = new Quat(mid.x, mid.y, mid.z, mid.w);
     q.premultiply(new Quat().setFromUnitVectors(g.dir.clone().applyQuaternion(q), heading));

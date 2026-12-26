@@ -6,6 +6,7 @@ import { register } from "node:module";
 
 register("data:text/javascript," + encodeURIComponent(`export const resolve = (s, c, next) => s === "three" ? { url: ${JSON.stringify(new URL("vendor/three.module.min.js", import.meta.url).href)}, shortCircuit: true } : next(s, c);`));
 const { Rig, pose } = await import("./rig.js");
+const { Vector3 } = await import("three");
 
 const { BY_ID } = await import("./exercises.js");
 
@@ -35,7 +36,8 @@ function figure(sex) {
     }
     return out;
   };
-  return { info, rig, rest, part, skin };
+  const tris = new Uint16Array(b.buffer.slice(b.byteOffset + n * 24, b.byteOffset + n * 24 + info.tris * 6));
+  return { info, rig, rest, part, skin, tris };
 }
 
 for (const sex of ["male", "female"]) test(`the chest and back stay slim when the ${sex} figure raises its arms`, () => {
@@ -44,6 +46,23 @@ for (const sex of ["male", "female"]) test(`the chest and back stay slim when th
   const up = f.skin(pose({ arm: { u: [0.1, 1, 0], f: [0, 0, 1], e: 5 } }));
   assert.ok(up.every(Number.isFinite));
   assert.ok(width(up) < width(f.rest) * 1.06, `${width(up)} is much wider than ${width(f.rest)}`);
+});
+
+for (const sex of ["male", "female"]) test(`the ${sex} shoulder muscle does not crumple when the arms go up`, () => {
+  const { info, rest, part, skin, tris } = figure(sex), edges = new Map(), faces = [];
+  for (let t = 0; t < tris.length; t += 3) {
+    const v = [...tris.subarray(t, t + 3)];
+    if (info.parts[part[v[0]]].group !== "shoulders") continue;
+    v.forEach((a, k) => { const c = v[(k + 1) % 3], e = Math.min(a, c) * 65536 + Math.max(a, c); edges.set(e, [...(edges.get(e) ?? []), faces.length]); });
+    faces.push(v);
+  }
+  const bends = (p) => {
+    const at = (i) => new Vector3().fromArray(p, i * 3), n = faces.map(([a, c, d]) => at(c).sub(at(a)).cross(at(d).sub(at(a))));
+    return [...edges.values()].filter((e) => e.length === 2).map(([a, c]) => n[a].angleTo(n[c]));
+  };
+  const flat = bends(rest), up = bends(skin(pose(BY_ID["lateral-raise"].keys.at(-1))));
+  const share = up.filter((x, i) => x - flat[i] > Math.PI / 2).length / up.length;
+  assert.ok(share < 0.008, `${(share * 100).toFixed(1)}% of the shoulder is folded`);
 });
 
 test("muscles are shortest where the exercise squeezes them", () => {
