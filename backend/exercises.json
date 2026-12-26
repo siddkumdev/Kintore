@@ -59,9 +59,9 @@
    "name": "Goblet squat",
    "muscle": "quads",
    "level": 0,
-   "gear": "Dumbbell",
+   "gear": "Dumbbell or kettlebell",
    "cues": [
-    "Hold a dumbbell against your chest.",
+    "Hold the weight against your chest.",
     "Elbows go inside your knees.",
     "Stand up tall and squeeze."
    ],
@@ -79,7 +79,7 @@
    "name": "Bodyweight squat",
    "muscle": "quads",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Arms out in front for balance.",
     "Sit back like there's a chair behind you.",
@@ -174,7 +174,7 @@
    "name": "Reverse lunge",
    "muscle": "glutes",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Step straight back.",
     "Lower until both knees are bent 90 degrees.",
@@ -195,7 +195,7 @@
    "level": 1,
    "gear": "Dumbbells",
    "cues": [
-    "Back foot on a bench.",
+    "Back foot on a bench or a sturdy chair.",
     "Drop straight down.",
     "Drive up through your front heel."
    ],
@@ -212,9 +212,9 @@
    "name": "Step-up",
    "muscle": "glutes",
    "level": 0,
-   "gear": "Box",
+   "gear": "Step",
    "cues": [
-    "Put your whole foot on the box.",
+    "Put your whole foot on the step.",
     "Lean forward a little and stand up.",
     "Don't push off your back leg."
    ],
@@ -241,6 +241,25 @@
    "works": [
     "quads",
     "glutes"
+   ]
+  },
+  {
+   "id": "jump-squat",
+   "name": "Jump squat",
+   "muscle": "quads",
+   "level": 1,
+   "gear": "No equipment",
+   "cues": [
+    "Squat halfway down.",
+    "Jump straight up.",
+    "Land softly on bent knees."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "calves",
+    "hamstrings"
    ]
   },
   {
@@ -390,7 +409,7 @@
    "name": "Glute bridge",
    "muscle": "glutes",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Lie down with your feet flat.",
     "Push through your heels to lift your hips.",
@@ -420,11 +439,64 @@
    ]
   },
   {
+   "id": "hamstring-bridge",
+   "name": "Hamstring bridge",
+   "muscle": "hamstrings",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Lie down with your feet far from your hips.",
+    "Dig in your heels and lift your hips.",
+    "Feel the back of your thighs."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes"
+   ]
+  },
+  {
+   "id": "bodyweight-good-morning",
+   "name": "Bodyweight good morning",
+   "muscle": "hamstrings",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Hands behind your head, soft knees.",
+    "Push your hips back and bow forward.",
+    "Stop when you feel a stretch, then stand."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back"
+   ]
+  },
+  {
+   "id": "sliding-leg-curl",
+   "name": "Sliding leg curl",
+   "muscle": "hamstrings",
+   "level": 1,
+   "gear": "Towel",
+   "cues": [
+    "Heels on a towel, on a smooth floor.",
+    "Lift your hips and slide your legs out.",
+    "Pull your heels back without dropping your hips."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "calves"
+   ]
+  },
+  {
    "id": "nordic-curl",
    "name": "Nordic curl",
    "muscle": "hamstrings",
    "level": 2,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Anchor your ankles.",
     "Lower your body as slowly as you can.",
@@ -441,7 +513,7 @@
    "name": "Back extension",
    "muscle": "back",
    "level": 0,
-   "gear": "Bench",
+   "gear": "Machine",
    "cues": [
     "Hips on the pad, ankles locked.",
     "Lower with a flat back.",
@@ -459,7 +531,7 @@
    "name": "Standing calf raise",
    "muscle": "calves",
    "level": 0,
-   "gear": "None",
+   "gear": "Step",
    "cues": [
     "Stand on the edge of a step.",
     "Rise onto your toes and pause.",
@@ -687,7 +759,7 @@
    "name": "Push-up",
    "muscle": "chest",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Hands a little wider than your shoulders.",
     "Body in one straight line.",
@@ -706,9 +778,9 @@
    "name": "Incline push-up",
    "muscle": "chest",
    "level": 0,
-   "gear": "Bench",
+   "gear": "Chair or bench",
    "cues": [
-    "Hands on a bench.",
+    "Hands on a bench, or a chair against a wall.",
     "Lower your chest to the edge.",
     "Push back up in one line."
    ],
@@ -717,6 +789,81 @@
     "chest",
     "triceps",
     "delt_front"
+   ]
+  },
+  {
+   "id": "knee-push-up",
+   "name": "Knee push-up",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Knees on the floor, body straight from knees to head.",
+    "Lower your chest to just off the floor.",
+    "Push up until your arms are straight."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front",
+    "abs"
+   ]
+  },
+  {
+   "id": "decline-push-up",
+   "name": "Decline push-up",
+   "muscle": "chest",
+   "level": 1,
+   "gear": "Chair or bench",
+   "cues": [
+    "Feet on a bench, or a chair against a wall.",
+    "Lower your chest towards the floor.",
+    "Push up without letting your hips sag."
+   ],
+   "hold": 0,
+   "works": [
+    "pec_upper",
+    "chest",
+    "triceps",
+    "delt_front",
+    "abs"
+   ]
+  },
+  {
+   "id": "floor-press",
+   "name": "Dumbbell floor press",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Lie down with your elbows on the floor.",
+    "Press the dumbbells up over your chest.",
+    "Lower until your elbows touch the floor."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "floor-fly",
+   "name": "Dumbbell floor fly",
+   "muscle": "chest",
+   "level": 1,
+   "gear": "Dumbbells",
+   "cues": [
+    "Lie down, dumbbells together above your chest.",
+    "Open your arms until your elbows touch the floor.",
+    "Hug them back together."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "delt_front",
+    "biceps"
    ]
   },
   {
@@ -856,6 +1003,85 @@
     "biceps",
     "delt_rear",
     "lower back"
+   ]
+  },
+  {
+   "id": "bent-over-row",
+   "name": "Dumbbell bent-over row",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Bend forward with a flat back.",
+    "Pull the dumbbells to your hips.",
+    "Lower them slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "upper back",
+    "traps",
+    "biceps",
+    "delt_rear",
+    "lower back"
+   ]
+  },
+  {
+   "id": "band-row",
+   "name": "Seated band row",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Resistance band",
+   "cues": [
+    "Sit with straight legs, band around your feet.",
+    "Pull your hands to your belly button.",
+    "Squeeze your shoulder blades together."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "upper back",
+    "traps",
+    "biceps",
+    "delt_rear"
+   ]
+  },
+  {
+   "id": "superman",
+   "name": "Superman",
+   "muscle": "back",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Lie face down with your arms in front.",
+    "Lift your arms, chest and legs together.",
+    "Hold for a second, then lower slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "lower back",
+    "glutes",
+    "hamstrings",
+    "delt_rear"
+   ]
+  },
+  {
+   "id": "reverse-snow-angel",
+   "name": "Reverse snow angel",
+   "muscle": "back",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Lie face down with your chest just off the floor.",
+    "Sweep your straight arms from overhead to your hips.",
+    "Keep your hands off the floor the whole time."
+   ],
+   "hold": 0,
+   "works": [
+    "upper back",
+    "traps",
+    "delt_rear",
+    "lats"
    ]
   },
   {
@@ -1008,6 +1234,100 @@
    ]
   },
   {
+   "id": "standing-press",
+   "name": "Standing dumbbell press",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Stand tall with dumbbells at ear height.",
+    "Squeeze your stomach so your back stays straight.",
+    "Press up without shrugging."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "triceps",
+    "trap_upper",
+    "abs"
+   ]
+  },
+  {
+   "id": "band-press",
+   "name": "Band overhead press",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Resistance band",
+   "cues": [
+    "Stand on the band with your hands at your shoulders.",
+    "Press up until your arms are straight.",
+    "Lower slowly against the band."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "triceps",
+    "trap_upper"
+   ]
+  },
+  {
+   "id": "band-pull-apart",
+   "name": "Band pull-apart",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Resistance band",
+   "cues": [
+    "Hold the band in front of you with straight arms.",
+    "Pull your hands apart until the band meets your chest.",
+    "Come back slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_rear",
+    "upper back",
+    "trap_mid"
+   ]
+  },
+  {
+   "id": "shoulder-tap",
+   "name": "Plank shoulder tap",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Start at the top of a push-up, feet wide.",
+    "Tap one shoulder with the opposite hand.",
+    "Swap hands and keep your hips still."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "abs",
+    "obliques",
+    "triceps"
+   ]
+  },
+  {
+   "id": "y-raise",
+   "name": "Lying Y raise",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Lie face down, arms out in a Y.",
+    "Lift your arms with your thumbs up.",
+    "Lower slowly without shrugging."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_rear",
+    "delt_side",
+    "trap_lower",
+    "trap_mid",
+    "upper back"
+   ]
+  },
+  {
    "id": "lateral-raise",
    "name": "Lateral raise",
    "muscle": "shoulders",
@@ -1085,7 +1405,7 @@
    "name": "Pike push-up",
    "muscle": "shoulders",
    "level": 1,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Hips high, body in an upside-down V.",
     "Lower the top of your head towards the floor.",
@@ -1142,6 +1462,59 @@
     "Thumbs up the whole way.",
     "Keep your elbows still.",
     "No swinging."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "brachialis",
+    "forearms"
+   ]
+  },
+  {
+   "id": "band-curl",
+   "name": "Band curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "Resistance band",
+   "cues": [
+    "Stand on the middle of the band.",
+    "Curl up with your elbows at your sides.",
+    "Lower slowly against the band."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "hand-resisted-curl",
+   "name": "Hand-resisted curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Push one hand down on your other wrist.",
+    "Curl up slowly against it.",
+    "Keep pushing on the way down, then swap arms."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "brachialis",
+    "forearms"
+   ]
+  },
+  {
+   "id": "towel-curl",
+   "name": "Towel curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "Towel",
+   "cues": [
+    "Lean on a wall and loop a towel under one foot.",
+    "Curl the towel up while your leg pushes down.",
+    "Fight it on the way down, then swap legs."
    ],
    "hold": 0,
    "works": [
@@ -1289,9 +1662,9 @@
    "name": "Bench dip",
    "muscle": "triceps",
    "level": 0,
-   "gear": "Bench",
+   "gear": "Chair or bench",
    "cues": [
-    "Hands on the edge of a bench.",
+    "Hands on the edge of a bench, or a chair against a wall.",
     "Lower until your elbows reach 90 degrees.",
     "Push back up."
    ],
@@ -1300,6 +1673,43 @@
     "triceps",
     "chest",
     "delt_front"
+   ]
+  },
+  {
+   "id": "floor-dip",
+   "name": "Floor dip",
+   "muscle": "triceps",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Sit with your hands behind you, fingers forward.",
+    "Lift your hips and bend your elbows.",
+    "Push until your arms are straight."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps",
+    "delt_front",
+    "chest"
+   ]
+  },
+  {
+   "id": "diamond-push-up",
+   "name": "Diamond push-up",
+   "muscle": "triceps",
+   "level": 1,
+   "gear": "No equipment",
+   "cues": [
+    "Hands together under your chest.",
+    "Lower with your elbows close to your body.",
+    "Push up until your arms are straight."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps",
+    "chest",
+    "delt_front",
+    "abs"
    ]
   },
   {
@@ -1319,11 +1729,44 @@
    ]
   },
   {
+   "id": "towel-wring",
+   "name": "Towel wring",
+   "muscle": "forearms",
+   "level": 0,
+   "gear": "Towel",
+   "cues": [
+    "Hold a rolled towel in front of you.",
+    "Twist it hard, as if wringing out water.",
+    "Twist the other way and keep going."
+   ],
+   "hold": 30,
+   "works": [
+    "forearms"
+   ]
+  },
+  {
+   "id": "fist-squeeze",
+   "name": "Fist squeeze",
+   "muscle": "forearms",
+   "level": 0,
+   "gear": "No equipment",
+   "cues": [
+    "Hold your arms straight out in front.",
+    "Open your fingers as wide as you can.",
+    "Squeeze hard into a fist, again and again."
+   ],
+   "hold": 30,
+   "works": [
+    "forearms",
+    "delt_front"
+   ]
+  },
+  {
    "id": "plank",
    "name": "Plank",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Elbows under your shoulders.",
     "Squeeze your glutes and stomach.",
@@ -1342,7 +1785,7 @@
    "name": "Side plank",
    "muscle": "core",
    "level": 1,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Elbow under your shoulder.",
     "Lift your hips into a straight line.",
@@ -1360,7 +1803,7 @@
    "name": "Crunch",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Knees bent, feet flat.",
     "Curl your ribs towards your hips.",
@@ -1377,7 +1820,7 @@
    "name": "Sit-up",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Feet flat on the floor.",
     "Sit all the way up.",
@@ -1395,7 +1838,7 @@
    "name": "Lying leg raise",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Lie flat with your hands by your hips.",
     "Lift straight legs to vertical.",
@@ -1449,7 +1892,7 @@
    "name": "Russian twist",
    "muscle": "core",
    "level": 0,
-   "gear": "Plate",
+   "gear": "Dumbbell or kettlebell",
    "cues": [
     "Lean back with your feet off the floor.",
     "Turn your shoulders side to side.",
@@ -1466,7 +1909,7 @@
    "name": "Bicycle crunch",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Hands by your ears.",
     "Bring one elbow towards the opposite knee.",
@@ -1484,7 +1927,7 @@
    "name": "Dead bug",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Press your lower back into the floor.",
     "Lower the opposite arm and leg.",
@@ -1501,7 +1944,7 @@
    "name": "Mountain climber",
    "muscle": "core",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Start at the top of a push-up.",
     "Drive one knee towards your chest.",
@@ -1540,7 +1983,7 @@
    "name": "Bird dog",
    "muscle": "back",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Start on hands and knees.",
     "Reach out the opposite arm and leg.",
@@ -1559,7 +2002,7 @@
    "name": "Jumping jack",
    "muscle": "calves",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Jump your feet wide.",
     "Swing your arms overhead.",
@@ -1579,7 +2022,7 @@
    "name": "High knees",
    "muscle": "calves",
    "level": 0,
-   "gear": "None",
+   "gear": "No equipment",
    "cues": [
     "Run on the spot.",
     "Bring your knees to hip height.",
@@ -1618,7 +2061,7 @@
    "name": "Skipping rope",
    "muscle": "calves",
    "level": 1,
-   "gear": "Rope",
+   "gear": "Jump rope",
    "cues": [
     "Elbows close to your sides.",
     "Turn the rope with your wrists.",

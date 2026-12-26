@@ -55,7 +55,7 @@ Every visitor has a limit per minute and per day, and so does everyone together,
 - One new move to learn every day, a streak, levels, a rank for every muscle, and trained muscles that glow for a week.
 - English and 10 Indian languages. Sarvam 105B translated the text.
 
-## Built, but not tried with a real key yet
+## Built, but only tried briefly with a real key
 
 - Sarvam 105B picks the exercises for a ready-made workout from your quiz answers, new ones first.
 - Bulbul speaks the voice coach's lines in 11 languages. If it can't, your phone's own voice takes over.

@@ -60,7 +60,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 - **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`. For Bulbul, pick a warm, energetic speaker.
-- **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, but **have not run with a real key yet**. Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: nobody has heard the voices we picked.
+- **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, and a short try with the real key on Dec 26 worked: 3 workouts, 2 voice clips and 1 answer, each in under a second. **Not every muscle and language has been tried.** Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: nobody has heard the voices we picked.
 - **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed voice or plan request is enough, and it stays that way until the app is reloaded.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
 - **Scan a machine:** Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
@@ -120,7 +120,11 @@ Request:
 - `muscle`: `chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `core`, `back`, `glutes`, `quads`, `hamstrings` or `calves`
 - `equipment`: `null` for a full gym, otherwise what the user owns, as keys of `KIT` in `frontend/exercises.js`. `[]` means no equipment
 
-Only pick exercises the user can do. `canDo(exercise, equipment)` in `frontend/plan.js` is the rule, and each exercise lists what it `needs`. The app drops anything else.
+**The backend doesn't read `equipment` yet.** The app already sends it and drops every exercise the user can't do, so at home the AI's plan is often too short and the app picks instead. To fix it:
+
+1. Add `needs` and `home` to `backend/export.mjs`.
+2. In `plan.py`, only offer what fits. `canDo(exercise, equipment)` in `frontend/plan.js` is the rule.
+3. Add `equipment` to the cache key, or people with different equipment get each other's plans.
 
 `done` is optional: the ids the user already did, so the plan can favour new ones: `"done": ["lat-pulldown"]`.
 
