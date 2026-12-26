@@ -44,9 +44,10 @@ Every visitor has a limit per minute and per day, and so does everyone together,
 ## What works
 
 - A 3D male or female muscle figure. Drag over it to light up muscles, tap one to see its exercises.
-- 88 exercises, each acted out by the figure. Working muscles glow green while stretched and orange while squeezed.
-- Onboarding in your own language: four quick questions, and the 3D body acts out each answer.
+- 112 exercises, each acted out by the figure. Working muscles glow green while stretched and orange while squeezed.
+- Onboarding in your own language: five quick questions, and the 3D body acts out each answer.
 - Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into particles that rebuild it in 3D, with the figure showing you how to use it.
+- Workouts that fit your equipment: a full gym, whatever you own at home, or nothing at all. Every muscle has moves in every setup.
 - Ready-made routines that put new exercises first, and your own saved workouts.
 - A set-by-set workout with a rep counter, with a voice coach or visual only.
 - A voice coach who is a friendly gym buddy, and gets strict for the last three reps.

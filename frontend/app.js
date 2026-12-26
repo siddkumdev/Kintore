@@ -1,4 +1,4 @@
-import { LIST, BY_ID, AREAS, ROUTINES, RANKS, REST, aim, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, RANKS, REST, aim, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, canDo, forUser, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow } from "./plan.js";
 import { LANGUAGES, setLanguage, t } from "./lang.js";
 import { speak, hush } from "./voice.js";
 import { COACH, coachMoment } from "./coach.js";
@@ -12,10 +12,13 @@ const html = String.raw;
 // shortcut: progress lives in this browser only, move it to the backend when users need accounts
 const state = { profile: null, language: "en", plates: 0, days: [], learned: {}, lit: {}, routines: [], ...JSON.parse(localStorage.getItem("kintore") ?? "{}") };
 const save = () => localStorage.setItem("kintore", JSON.stringify(state));
-const me = () => ({ ...DEFAULT_PROFILE, ...state.profile });
+// Adds `kit`, what they can train with right now. `own` remembers the home equipment while they are at a gym.
+const fit = (answers) => { const p = { ...DEFAULT_PROFILE, ...answers }; return { ...p, kit: { none: [], home: p.own }[p.place] ?? null }; };
+const me = () => fit(state.profile);
 const today = () => dayKey(new Date());
 const isNew = (id) => !(id in state.learned);
 
+const PLACES = { gym: "Full gym", home: "Some equipment", none: "No equipment" };
 const LEVELS = ["Beginner", "Under a year", "A year or more"];
 const AREA_NAMES = { chest: "Chest", shoulders: "Shoulders", biceps: "Biceps", triceps: "Triceps", forearms: "Forearms", core: "Core", back: "Back", glutes: "Glutes", quads: "Quads", hamstrings: "Hamstrings", calves: "Calves" };
 // Where the camera looks when a muscle is picked
@@ -87,6 +90,11 @@ const QUESTIONS = [
     show: (v) => figure(BY_ID[["bodyweight-squat", "kettlebell-swing", "pull-up"][v]]),
   },
   {
+    key: "place", ask: "What can you train with?", options: Object.entries(PLACES),
+    note: (v) => `${t("{n} moves for you, covering every muscle.", { n: forUser(fit(setup)).length })} ${v === "gym" ? "" : t("Some use a chair, a wall, a step or a towel.")}`,
+    show: (v) => figure(BY_ID[{ gym: "lat-pulldown", home: "goblet-squat", none: "push-up" }[v]]),
+  },
+  {
     key: "days", ask: "How many days a week?", options: [2, 3, 4, 5].map((n) => [n, n]),
     note: (v) => `${t("Your week could be:")} ${WEEKS[v].map((k) => t(ROUTINES[k].name)).join(" · ")}`,
     show: (v) => { figure(null, WHOLE); lightUp(WEEKS[v].map((k) => ROUTINES[k].areas)); },
@@ -94,15 +102,17 @@ const QUESTIONS = [
   {
     key: "goal", ask: "What do you want most?", options: [["strength", "Get stronger"], ["muscle", "Build muscle"], ["fitness", "Get fitter"]],
     note: (v) => { const d = dose({}, v); return t("{n} sets of {m} reps, with {s} seconds of rest.", { n: d.sets, m: d.reps, s: REST[v] }); },
-    show: (v) => figure(BY_ID[{ strength: setup.level ? "deadlift" : "goblet-squat", muscle: "dumbbell-curl", fitness: "jumping-jack" }[v]]),
+    show: (v) => figure(v === "fitness" ? BY_ID["jumping-jack"] : forArea(fit(setup), { strength: "quads", muscle: "biceps" }[v])[0]),
   },
 ];
 const valueOf = (q, picked) => q.options.find(([v]) => String(v) === picked)[0];
 const choices = (q, now) => q.options.map(([v, label]) => `<label class="chip"><input type="radio" name="${q.key}" value="${v}" required ${now === v ? "checked" : ""}><span>${typeof label === "number" ? label : t(label)}</span></label>`).join("");
+// The home equipment, shown under the question about it
+const kitPicks = ({ place, own }) => html`<div id="kit" role="group" aria-label="${t("What do you have?")}" ${place === "home" ? "" : "hidden"}>${Object.entries(KIT).map(([k, name]) => `<label class="chip"><input type="checkbox" name="own" value="${k}" ${own.includes(k) ? "checked" : ""}><span>${t(name)}</span></label>`).join("")}</div>`;
 const setup = {};
 
 const SCREENS = {
-  // welcome: hello and language. welcome/1 to welcome/4: one question each
+  // welcome: hello and language. welcome/1 to welcome/5: one question each
   welcome(arg) {
     if (state.profile) return go("");
     const open = QUESTIONS.findIndex((q) => !(q.key in setup)), step = Math.min(+arg || 0, open < 0 ? QUESTIONS.length : open + 1);
@@ -118,7 +128,7 @@ const SCREENS = {
       };
       return {
         top: "<h1>Kintore</h1>",
-        panel: html`<h2>${t("Learn a new move every day")}</h2><p class="note">${t("Four quick questions, then your coach is ready.")}</p>
+        panel: html`<h2>${t("Learn a new move every day")}</h2><p class="note">${t("Five quick questions, then your coach is ready.")}</p>
           <div class="moves" role="group" aria-label="${t("Language")}">${Object.entries(LANGUAGES).map(([k, n]) => `<button data-do="${k}" lang="${k}" aria-pressed="${state.language === k}">${n}</button>`).join("")}</div>
           ${link("welcome/1", t("Get started"), "button main")}`,
         do: Object.fromEntries(Object.keys(LANGUAGES).map((k) => [k, pick(k)])),
@@ -129,11 +139,15 @@ const SCREENS = {
     else figure(null, WHOLE);
     return {
       top: html`${link(`welcome/${step - 1}`, `${icon("back")}<span class="sr">${t("Go back")}</span>`, "round")}<span class="steps" role="img" aria-label="${t("Question {n} of {of}", { n: step, of: QUESTIONS.length })}">${QUESTIONS.map((_, i) => `<i class="${i < step ? "on" : ""}"></i>`).join("")}</span>`,
-      panel: html`<fieldset class="tiles"><legend>${t(q.ask)}</legend>${choices(q, setup[q.key])}</fieldset>
+      panel: html`<fieldset class="tiles"><legend>${t(q.ask)}</legend>${choices(q, setup[q.key])}</fieldset>${q.key === "place" ? kitPicks(fit(setup)) : ""}
         <p class="note" role="status">${done ? q.note(setup[q.key]) : ""}</p><button class="main" data-do="next" ${done ? "" : "disabled"}>${t("Next")}</button>`,
       change: (e) => {
-        const v = (setup[q.key] = valueOf(q, e.target.value));
-        q.show(v);
+        if (e.target.name === "own") {
+          setup.own = [...$("#kit").querySelectorAll(":checked")].map((i) => i.value);
+          if (e.target.checked) figure(LIST.find((x) => x.needs.at(-1) === e.target.value));
+        } else q.show((setup[q.key] = valueOf(q, e.target.value)));
+        const v = setup[q.key];
+        if (q.key === "place") $("#kit").hidden = v !== "home";
         $("#panel .note").textContent = q.note(v);
         $("[data-do=next]").disabled = false;
         navigator.vibrate?.(15);
@@ -241,12 +255,21 @@ const SCREENS = {
   },
 
   start() {
+    const p = me();
     const card = (path, name, ids) => link(path, `<b>${name}</b><small>${t("{n} exercises, {m} new to you", { n: ids.length, m: ids.filter(isNew).length })}</small>`, "card");
     return {
       figure: false, top: heading(t("Pick a workout")),
-      panel: html`<div class="stack">${state.routines.map((r, i) => card(`mode/my-${i}`, esc(r.name), r.ids)).join("")}
-        ${Object.entries(ROUTINES).map(([k, r]) => card(`mode/${k}`, t(r.name), routineFor(me(), r.areas, state.learned))).join("")}
+      panel: html`<div class="moves" role="group" aria-label="${t("What can you train with?")}">${Object.entries(PLACES).map(([k, name]) => `<button data-do="${k}" aria-pressed="${p.place === k}">${t(name)}</button>`).join("")}</div>
+        ${p.place === "home" ? link("profile/kit", p.own.length ? t("Your equipment: {list}", { list: p.own.map((k) => t(KIT[k])).join(", ") }) : t("Pick your equipment"), "plain") : ""}
+        <div class="stack">${state.routines.map((r, i) => card(`mode/my-${i}`, esc(r.name), r.ids)).join("")}
+        ${Object.entries(ROUTINES).map(([k, r]) => card(`mode/${k}`, t(r.name), routineFor(p, r.areas, state.learned))).join("")}
         ${link("create", t("Create workout"), "plain")}</div>`,
+      do: Object.fromEntries(Object.keys(PLACES).map((k) => [k, async () => {
+        state.profile.place = k;
+        save();
+        await render();
+        $(".moves [aria-pressed=true]")?.focus();
+      }])),
     };
   },
 
@@ -254,6 +277,7 @@ const SCREENS = {
     const mine = key?.startsWith("my-") && state.routines[+key.slice(3)], preset = ROUTINES[key];
     if (!mine && !preset) return go("start");
     const r = mine ? { ...mine } : { name: t(preset.name), ...((await coachPlan(key, preset)) ?? { ids: routineFor(me(), preset.areas, state.learned) }) };
+    const { kit } = me(), short = mine && kit && r.ids.some((id) => !canDo(BY_ID[id], kit));
     const begin = (voice) => () => {
       routine = r;
       run = { voice, at: 0, set: 1, count: 0, sets: [], fresh: 0, beaten: 0, restEnd: 0, ranks: ranks() };
@@ -261,7 +285,7 @@ const SCREENS = {
     };
     return {
       figure: false, top: heading(esc(r.name), "start"),
-      panel: html`${r.doses ? `<p class="note">${t("Picked for you by your AI coach")}</p>` : ""}<ul class="list">${r.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id], r)}`)}</li>`).join("")}</ul>
+      panel: html`${r.doses ? `<p class="note">${t("Picked for you by your AI coach")}</p>` : ""}${short ? `<p class="note">${t("Some of these need equipment you don't have right now.")}</p>` : ""}<ul class="list">${r.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id], r)}`)}</li>`).join("")}</ul>
         <div class="stack"><button class="main" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
         ${mine ? `<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : ""}</div>`,
       do: { voice: begin(true), visual: begin(false), remove: () => { state.routines.splice(+key.slice(3), 1); save(); go("start"); } },
@@ -317,7 +341,7 @@ const SCREENS = {
   },
 
   create() {
-    const shown = LIST.filter((x) => x.level <= me().level);
+    const shown = forUser(me());
     return {
       figure: false, top: heading(t("Create workout")),
       panel: html`<form class="create" data-submit="save">
@@ -336,16 +360,18 @@ const SCREENS = {
     };
   },
 
-  profile() {
+  profile(arg) {
     const p = me();
+    if (arg === "kit") requestAnimationFrame(() => $("#kit")?.scrollIntoView({ block: "center" }));
     return {
       figure: false, top: heading(t("Profile")),
-      panel: html`<form data-submit="save">${QUESTIONS.map((q) => `<fieldset><legend>${t(q.ask)}</legend>${choices(q, p[q.key])}</fieldset>`).join("")}<button class="main">${t("Save")}</button></form>`,
+      panel: html`<form data-submit="save">${QUESTIONS.map((q) => `<fieldset><legend>${t(q.ask)}</legend>${choices(q, p[q.key])}${q.key === "place" ? kitPicks(p) : ""}</fieldset>`).join("")}<button class="main">${t("Save")}</button></form>`,
+      change: (e) => { if (e.target.name === "place") $("#kit").hidden = e.target.value !== "home"; },
       do: {
         save: async (f) => {
-          state.profile = Object.fromEntries(QUESTIONS.map((q) => [q.key, valueOf(q, f.get(q.key))]));
+          state.profile = { ...Object.fromEntries(QUESTIONS.map((q) => [q.key, valueOf(q, f.get(q.key))])), own: f.getAll("own") };
           save();
-          go("");
+          go(arg === "kit" ? "start" : "");
           await loadBody(me().body);
         },
       },
@@ -481,7 +507,7 @@ stage.onRep = () => { if (run && screen === "train" && !run.restEnd && !run.aim.
 const plans = new Map();
 let noPlans = false;
 async function coachPlan(key, { name, areas }) {
-  const p = me(), id = [key, today(), p.level, p.days, p.goal].join();
+  const p = me(), id = [key, today(), p.level, p.days, p.goal, p.place, p.own].join();
   if (plans.has(id)) return plans.get(id);
   if (noPlans) return null;
   $("#stage").hidden = true;
@@ -489,7 +515,7 @@ async function coachPlan(key, { name, areas }) {
   $("#panel").innerHTML = `<p class="note" role="status">${t("Your coach is picking exercises…")}</p>`;
   try {
     const plan = fromPlans(await Promise.all(areas.map(async (muscle) => {
-      const r = await fetch("api/plan", { method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: p.level, days: p.days, goal: p.goal, muscle, done: Object.keys(state.learned) }) });
+      const r = await fetch("api/plan", { method: "POST", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: p.level, days: p.days, goal: p.goal, muscle, equipment: p.kit, done: Object.keys(state.learned) }) });
       if (!r.ok) throw new Error(`plan ${r.status}`);
       return r.json();
     })), p);

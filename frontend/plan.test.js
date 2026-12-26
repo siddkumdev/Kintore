@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { COACH, coachMoment } from "./coach.js";
-import { LIST, BY_ID, AREAS, ROUTINES, aim, rankOf, fromPlans, areaOf, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, rankOf, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow } from "./plan.js";
 
 const LEVELS = [0, 1, 2];
 
@@ -13,6 +13,29 @@ test("every level and goal gets a plan for every muscle", () => {
 
 test("every routine has five different exercises at every level", () => {
   for (const r of Object.values(ROUTINES)) for (const level of LEVELS) assert.equal(new Set(routineFor({ level }, r.areas)).size, 5);
+});
+
+test("with any equipment, or none, every muscle has moves and every routine is full", () => {
+  for (const kit of [[], ...Object.keys(KIT).map((k) => [k]), Object.keys(KIT)]) for (const level of LEVELS) {
+    const user = { level, goal: "muscle", kit };
+    for (const area of Object.keys(AREAS)) assert.ok(planFor(user, area).length >= 2, `${kit} ${level} ${area}`);
+    for (const r of Object.values(ROUTINES)) assert.equal(new Set(routineFor(user, r.areas)).size, 5);
+  }
+});
+
+test("nobody gets a move they don't have the equipment for", () => {
+  const can = (id, kit) => canDo(BY_ID[id], kit);
+  assert.ok(can("floor-press", ["dumbbells"]) && !can("dumbbell-bench", ["dumbbells"]) && can("dumbbell-bench", ["dumbbells", "incline"]));
+  assert.ok(can("goblet-squat", ["kettlebell"]) && !can("lat-pulldown", Object.keys(KIT)) && can("lat-pulldown", null));
+  assert.ok(!can("hand-resisted-curl", null) && can("hand-resisted-curl", []));
+  assert.ok(LIST.every((x) => x.needs.flatMap((n) => n.split("|")).every((n) => n === "gym" || n in KIT)));
+  const plan = (id) => ({ id, sets: 3, target: "10 reps" });
+  assert.deepEqual(fromPlans([[plan("bench-press"), plan("push-up"), plan("knee-push-up")], [plan("superman"), plan("dumbbell-row")]], { level: 1, kit: [] }).ids, ["superman", "push-up", "knee-push-up"]);
+  assert.equal(forArea({ level: 0, kit: ["dumbbells"] }, "biceps")[0].id, "dumbbell-curl");
+});
+
+test("a routine is shorter when a muscle runs out of moves", () => {
+  assert.deepEqual(routineFor({ level: 0, kit: [] }, ["biceps"]).length, 2);
 });
 
 test("beginners never see harder exercises", () => {

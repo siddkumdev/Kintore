@@ -58,7 +58,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Current state
 
-- **Works:** onboarding (language, then four questions that the 3D body acts out, then a first move to learn), 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
+- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`. For Bulbul, pick a warm, energetic speaker.
 - **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, but **have not run with a real key yet**. Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: nobody has heard the voices we picked.
 - **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed voice or plan request is enough, and it stays that way until the app is reloaded.
@@ -81,7 +81,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `frontend/equipment.json` | Machines the scanner knows and the exercises for each |
 | `design/sheet.html` | Shows any exercise at any moment, to check poses by eye |
 
-- **To add an exercise,** copy a similar line in `exercises.js`, then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
+- **To add an exercise,** copy a similar line in `exercises.js`. Set `gear` and, for anything extra such as a bench, `with`, because that decides who sees it. Then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
 - **Shoulder muscles** (chest, lats, shoulders) hang on guides strung between the trunk and the arm, so they pull tight when the arm goes up. Settings are in `SHOULDER` in `build.py`.
 - **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about 25 seconds. `rig.test.js` checks the result.
 - **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
@@ -111,13 +111,16 @@ All four routes exist. Errors are JSON, `{ "error": "..." }`: `400` for wrong in
 Request:
 
 ```json
-{ "level": 1, "days": 4, "goal": "muscle", "muscle": "shoulders" }
+{ "level": 1, "days": 4, "goal": "muscle", "muscle": "shoulders", "equipment": ["dumbbells", "band"] }
 ```
 
 - `level`: `0` new to the gym, `1` under a year, `2` a year or more
 - `days`: `2` to `5`
 - `goal`: `strength`, `muscle` or `fitness`
 - `muscle`: `chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `core`, `back`, `glutes`, `quads`, `hamstrings` or `calves`
+- `equipment`: `null` for a full gym, otherwise what the user owns, as keys of `KIT` in `frontend/exercises.js`. `[]` means no equipment
+
+Only pick exercises the user can do. `canDo(exercise, equipment)` in `frontend/plan.js` is the rule, and each exercise lists what it `needs`. The app drops anything else.
 
 `done` is optional: the ids the user already did, so the plan can favour new ones: `"done": ["lat-pulldown"]`.
 

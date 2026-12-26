@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 const mat = (color, rough = 0.55, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-const STEEL = mat(0xaab4ab, 0.35, 0.6), IRON = mat(0x353c36, 0.6, 0.3), PAD = mat(0x262c27, 0.85, 0), FRAME = mat(0x4a534b, 0.5, 0.4), RUBBER = mat(0x1d221e, 0.9, 0), FLOOR = mat(0x171c18, 1, 0);
+const STEEL = mat(0xaab4ab, 0.35, 0.6), IRON = mat(0x353c36, 0.6, 0.3), PAD = mat(0x262c27, 0.85, 0), FRAME = mat(0x4a534b, 0.5, 0.4), RUBBER = mat(0x1d221e, 0.9, 0), FLOOR = mat(0x171c18, 1, 0), CLOTH = mat(0xc4ccc2, 0.95, 0);
 const V = (a) => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0);
 const tube = (r, len, m, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, 20), m);
 const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -132,6 +132,24 @@ export function buildProps(group, ex, rig) {
         }
         c.between(f, end);
       });
+    },
+    // A band or a looped towel: between the hands, or from the feet up to them
+    band({ from = "hands" }) {
+      const n = from === "feet" ? 3 : from === "hands" ? 1 : 2, parts = Array.from({ length: n }, () => put(link(0.013, CLOTH)));
+      const sole = (b) => rig.carry(b, rig.rest[b].clone().add(V([0, -0.07, 0.06])));
+      updates.push(() => {
+        const { l, r } = rig.grip;
+        if (from === "hands") return parts[0].between(l.at, r.at);
+        const a = sole(from === "feet" ? "foot_l" : from), b = sole(from === "feet" ? "foot_r" : from);
+        parts[0].between(a, l.at);
+        parts[1].between(b, r.at);
+        parts[2]?.between(a, b);
+      });
+    },
+    // A rolled towel in the hands, or a flat one under the heels
+    towel({ under }) {
+      const o = put(under ? box(0.42, 0.015, 0.24, CLOTH) : link(0.03, CLOTH));
+      updates.push(() => under ? o.position.copy(rig.at.foot_l).add(rig.at.foot_r).multiplyScalar(0.5).setY(0.008) : o.between(rig.grip.l.at, rig.grip.r.at));
     },
     // Moving machine parts
     levers({ pivot, r = 0.022 }) {

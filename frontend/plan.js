@@ -1,4 +1,4 @@
-import { LIST, BY_ID } from "./exercises.js";
+import { LIST, BY_ID, KIT } from "./exercises.js";
 
 // The muscles people pick, and the figure's muscle groups that belong to each
 export const AREAS = {
@@ -16,7 +16,13 @@ export const ROUTINES = {
 };
 
 const SCHEME = { strength: { sets: 4, reps: 6 }, muscle: { sets: 3, reps: 10 }, fitness: { sets: 2, reps: 15 } };
-export const DEFAULT_PROFILE = { body: "male", level: 0, days: 3, goal: "fitness" };
+export const DEFAULT_PROFILE = { body: "male", level: 0, days: 3, goal: "fitness", place: "gym", own: [] };
+
+// kit: what the user can train with. Null for a full gym, or a list of KIT keys, empty for no equipment.
+// An adjustable bench also lies flat. People in a gym don't need the stand-ins made for home.
+export const canDo = (x, kit) =>
+  kit ? x.needs.every((n) => n.split("|").some((k) => kit.includes(k) || (k === "bench" && kit.includes("incline")))) : !x.home;
+const suits = (x, { level, kit }) => x.level <= level && canDo(x, kit);
 
 export const dose = (x, goal) => ({ ...SCHEME[goal], ...(x.hold && { reps: 0, secs: x.hold }) });
 
@@ -24,7 +30,7 @@ export const dose = (x, goal) => ({ ...SCHEME[goal], ...(x.hold && { reps: 0, se
 // After that, weighted exercises start over with a little more weight.
 export function aim(x, dose, last) {
   const secs = !!dose.secs, base = secs ? dose.secs : dose.reps, step = secs ? 5 : 1, top = base + 5 * step;
-  const heavier = last >= top && /Barbell|Dumbbell|Kettlebell|Machine|Cable|Plate/.test(x.gear);
+  const heavier = last >= top && /Barbell|Dumbbell|Kettlebell|Machine|Cable/.test(x.gear);
   const goal = !last || heavier ? base : Math.min(Math.max(last + step, base), top);
   return { goal, secs, heavier, ghost: last > 0 && last < goal ? last : 0 };
 }
@@ -39,13 +45,13 @@ export function rankOf(area, learned) {
   return { index, name: RANKS[index][0], have, next: RANKS[index + 1] ?? null };
 }
 
-// Turns the backend's plans, one list per muscle, into a workout. Drops anything the app can't show or that is too hard.
+// Turns the backend's plans, one list per muscle, into a workout. Drops anything the app can't show, that is too hard or that needs other equipment.
 // Null if too little is left.
-export function fromPlans(lists, { level }) {
+export function fromPlans(lists, profile) {
   const ids = [], doses = {};
   for (let i = 0; i < 3; i++) for (const list of lists) {
     const e = Array.isArray(list) ? list[i] : null, x = e && BY_ID[e.id], [, n, unit] = /^(\d+) (reps|sec)$/.exec(e?.target) ?? [];
-    if (!x || x.level > level || ids.includes(x.id) || ids.length >= 5) continue;
+    if (!x || !suits(x, profile) || ids.includes(x.id) || ids.length >= 5) continue;
     ids.push(x.id);
     const count = +n, ok = Number.isInteger(e.sets) && e.sets >= 1 && e.sets <= 6 && (unit === "sec" ? !!x.hold && count >= 5 && count <= 120 : unit === "reps" && !x.hold && count >= 1 && count <= 30);
     if (ok) doses[x.id] = { sets: e.sets, ...(unit === "sec" ? { reps: 0, secs: count } : { reps: count }) };
@@ -53,10 +59,13 @@ export function fromPlans(lists, { level }) {
   return ids.length >= 3 ? { ids, doses } : null;
 }
 
-// Exercises for one muscle that suit the user, the ones they haven't done yet first
-export const forArea = ({ level }, area, done = {}) =>
-  LIST.filter((x) => areaOf(x.group) === area && x.level <= level)
-    .sort((a, b) => (done[a.id] ?? 0) - (done[b.id] ?? 0) || b.level - a.level);
+// Every exercise at the user's level that they have the equipment for
+export const forUser = (profile) => LIST.filter((x) => suits(x, profile));
+
+// The ones for one muscle. New ones come first, then harder ones, then the ones that use the user's equipment.
+export const forArea = (profile, area, done = {}) =>
+  forUser(profile).filter((x) => areaOf(x.group) === area)
+    .sort((a, b) => (done[a.id] ?? 0) - (done[b.id] ?? 0) || b.level - a.level || !!b.needs.length - !!a.needs.length);
 
 // The backend's Sarvam plan replaces this and returns the same shape
 export const planFor = (profile, area, done) =>
@@ -65,11 +74,11 @@ export const planFor = (profile, area, done) =>
     return { id: x.id, name: x.name, cue: x.cues.join(" "), sets, target: secs ? `${secs} sec` : `${reps} reps` };
   });
 
-// Five exercises, taking turns between the routine's muscles
+// Up to five exercises, taking turns between the routine's muscles
 export function routineFor(profile, areas, done) {
   const lists = areas.map((a) => forArea(profile, a, done)), out = [];
-  for (let i = 0; out.length < 5; i++) out.push(lists[i % lists.length][Math.floor(i / lists.length)]);
-  return out.map((x) => x.id);
+  for (let i = 0; lists.some((l) => l[i]); i++) out.push(...lists.flatMap((l) => l[i] ?? []));
+  return out.slice(0, 5).map((x) => x.id);
 }
 
 // What to show on a machine: moves at the user's level, or the harder ones if there is nothing else
@@ -78,9 +87,9 @@ export function movesOn(machine, { level }) {
   return { moves: fit.length ? fit : all, hard: !fit.length };
 }
 
-// One exercise a day to learn, the same all day. Null once the user knows everything at their level.
-export function moveOfTheDay({ level }, learned, day) {
-  const all = LIST.filter((x) => x.level <= level);
+// One exercise a day to learn, the same all day. Null once the user knows everything they can do.
+export function moveOfTheDay(profile, learned, day) {
+  const all = forUser(profile);
   const seed = [...day].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   return all.map((_, i) => all[(seed + i) % all.length]).find((x) => !(x.id in learned)) ?? null;
 }
@@ -111,4 +120,4 @@ export const glow = (day, now = new Date()) => {
   return Math.max(0, 1 - age / 7);
 };
 
-export { LIST, BY_ID };
+export { LIST, BY_ID, KIT };
