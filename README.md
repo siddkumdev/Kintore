@@ -12,11 +12,13 @@ You need Python 3.10 or newer and a [Sarvam](https://docs.sarvam.ai) API key.
 2. Run:
 
 ```
-pip install sarvamai
+pip install -r requirements.txt
 python server.py
 ```
 
 3. Open http://127.0.0.1:5173.
+
+To check that every Sarvam feature works with your key, run `python -m backend.check`. It makes about 30 calls and saves voice clips in `backend/cache/check/` for you to listen to.
 
 To run the tests, use Node 22 or newer:
 
@@ -25,6 +27,19 @@ python -m unittest test_server
 cd frontend
 node --test
 ```
+
+## Put it online
+
+Any host that runs Python works. Install with `pip install -r requirements.txt`, start with `python server.py`, and set these environment variables:
+
+| Variable | Value |
+|---|---|
+| `SARVAM_API_KEY` | Your key |
+| `HOST` | `0.0.0.0` |
+| `PORT` | Most hosts set this themselves |
+| `TRUST_PROXY` | `1` if the host puts a proxy in front of the app, as most do. Without it, all visitors share one limit |
+
+Every visitor has a limit per minute and per day, and so does everyone together, so a public link can't use up your credits quickly. Change them in `LIMITS` in `backend/common.py`.
 
 ## What works
 
@@ -39,9 +54,11 @@ node --test
 - One new move to learn every day, a streak, levels, a rank for every muscle, and trained muscles that glow for a week.
 - English and 10 Indian languages. Sarvam 105B translated the text.
 
-## What doesn't work yet
+## Built, but not tried with a real key yet
 
-Bulbul's voice and "Ask the coach" need the backend, which isn't built yet. Until then the voice coach uses your phone's own voice, and "Ask the coach" says it can't answer.
+- Sarvam 105B picks the exercises for a ready-made workout from your quiz answers, new ones first.
+- Bulbul speaks the voice coach's lines in 11 languages. If it can't, your phone's own voice takes over.
+- "Ask the coach" answers questions about the exercise you are doing, in your language.
 
 ## Working on it
 

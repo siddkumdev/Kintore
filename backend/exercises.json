@@ -1,0 +1,1636 @@
+{
+ "muscles": [
+  "chest",
+  "shoulders",
+  "biceps",
+  "triceps",
+  "forearms",
+  "core",
+  "back",
+  "glutes",
+  "quads",
+  "hamstrings",
+  "calves"
+ ],
+ "exercises": [
+  {
+   "id": "back-squat",
+   "name": "Barbell back squat",
+   "muscle": "quads",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Bar on your upper back, feet shoulder-width.",
+    "Sit down between your knees.",
+    "Push the floor away to stand."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "adductors",
+    "hamstrings",
+    "lower back"
+   ]
+  },
+  {
+   "id": "front-squat",
+   "name": "Front squat",
+   "muscle": "quads",
+   "level": 2,
+   "gear": "Barbell",
+   "cues": [
+    "Rest the bar on your front shoulders, elbows high.",
+    "Drop straight down with your chest up.",
+    "Drive up through mid-foot."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "adductors",
+    "hamstrings",
+    "lower back",
+    "abs"
+   ]
+  },
+  {
+   "id": "goblet-squat",
+   "name": "Goblet squat",
+   "muscle": "quads",
+   "level": 0,
+   "gear": "Dumbbell",
+   "cues": [
+    "Hold a dumbbell against your chest.",
+    "Elbows go inside your knees.",
+    "Stand up tall and squeeze."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "adductors",
+    "hamstrings",
+    "lower back"
+   ]
+  },
+  {
+   "id": "bodyweight-squat",
+   "name": "Bodyweight squat",
+   "muscle": "quads",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Arms out in front for balance.",
+    "Sit back like there's a chair behind you.",
+    "Knees follow your toes."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "adductors",
+    "hamstrings",
+    "lower back"
+   ]
+  },
+  {
+   "id": "leg-press",
+   "name": "Leg press",
+   "muscle": "quads",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Lower back stays flat on the pad.",
+    "Bend until your knees reach 90 degrees.",
+    "Push without locking your knees."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "adductors",
+    "hamstrings",
+    "lower back"
+   ]
+  },
+  {
+   "id": "hack-squat",
+   "name": "Hack squat",
+   "muscle": "quads",
+   "level": 1,
+   "gear": "Machine",
+   "cues": [
+    "Shoulders under the pads, back flat.",
+    "Lower slowly.",
+    "Drive up through your whole foot."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "adductors",
+    "hamstrings",
+    "lower back"
+   ]
+  },
+  {
+   "id": "leg-extension",
+   "name": "Leg extension",
+   "muscle": "quads",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Knees line up with the machine's pivot.",
+    "Straighten your legs fully.",
+    "Lower for a count of three."
+   ],
+   "hold": 0,
+   "works": [
+    "quads"
+   ]
+  },
+  {
+   "id": "lunge",
+   "name": "Dumbbell lunge",
+   "muscle": "quads",
+   "level": 1,
+   "gear": "Dumbbells",
+   "cues": [
+    "Take a long step.",
+    "Drop your back knee towards the floor.",
+    "Push through your front heel."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "hamstrings",
+    "adductors"
+   ]
+  },
+  {
+   "id": "reverse-lunge",
+   "name": "Reverse lunge",
+   "muscle": "glutes",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Step straight back.",
+    "Lower until both knees are bent 90 degrees.",
+    "Push off your front foot to return."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "hamstrings",
+    "adductors"
+   ]
+  },
+  {
+   "id": "split-squat",
+   "name": "Bulgarian split squat",
+   "muscle": "glutes",
+   "level": 1,
+   "gear": "Dumbbells",
+   "cues": [
+    "Back foot on a bench.",
+    "Drop straight down.",
+    "Drive up through your front heel."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "hamstrings",
+    "adductors"
+   ]
+  },
+  {
+   "id": "step-up",
+   "name": "Step-up",
+   "muscle": "glutes",
+   "level": 0,
+   "gear": "Box",
+   "cues": [
+    "Put your whole foot on the box.",
+    "Lean forward a little and stand up.",
+    "Don't push off your back leg."
+   ],
+   "hold": 0,
+   "works": [
+    "quads",
+    "glutes",
+    "hamstrings",
+    "calves"
+   ]
+  },
+  {
+   "id": "wall-sit",
+   "name": "Wall sit",
+   "muscle": "quads",
+   "level": 0,
+   "gear": "Wall",
+   "cues": [
+    "Back flat against a wall.",
+    "Knees bent at 90 degrees.",
+    "Hold and keep breathing."
+   ],
+   "hold": 30,
+   "works": [
+    "quads",
+    "glutes"
+   ]
+  },
+  {
+   "id": "deadlift",
+   "name": "Barbell deadlift",
+   "muscle": "hamstrings",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Bar over the middle of your feet.",
+    "Flat back, chest up.",
+    "Push the floor away and stand tall."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back",
+    "traps",
+    "forearms",
+    "quads",
+    "lats"
+   ]
+  },
+  {
+   "id": "romanian-deadlift",
+   "name": "Romanian deadlift",
+   "muscle": "hamstrings",
+   "level": 0,
+   "gear": "Barbell",
+   "cues": [
+    "Soft knees that barely bend.",
+    "Push your hips back until you feel a stretch.",
+    "Squeeze your glutes to stand."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back",
+    "traps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "sumo-deadlift",
+   "name": "Sumo deadlift",
+   "muscle": "glutes",
+   "level": 2,
+   "gear": "Barbell",
+   "cues": [
+    "Wide feet, toes turned out.",
+    "Hands inside your knees.",
+    "Spread the floor with your feet and stand."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back",
+    "traps",
+    "forearms",
+    "adductors",
+    "quads"
+   ]
+  },
+  {
+   "id": "dumbbell-rdl",
+   "name": "Dumbbell Romanian deadlift",
+   "muscle": "hamstrings",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Dumbbells close to your legs.",
+    "Hips go back, back stays flat.",
+    "Stand up by squeezing your glutes."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back",
+    "traps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "kettlebell-swing",
+   "name": "Kettlebell swing",
+   "muscle": "glutes",
+   "level": 1,
+   "gear": "Kettlebell",
+   "cues": [
+    "Hike the bell back between your legs.",
+    "Snap your hips forward.",
+    "Let the bell float to chest height."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back",
+    "traps",
+    "forearms",
+    "shoulders",
+    "abs"
+   ]
+  },
+  {
+   "id": "good-morning",
+   "name": "Good morning",
+   "muscle": "back",
+   "level": 2,
+   "gear": "Barbell",
+   "cues": [
+    "Start light, with the bar on your upper back.",
+    "Bow forward from your hips.",
+    "Keep your back flat all the way."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes",
+    "lower back"
+   ]
+  },
+  {
+   "id": "hip-thrust",
+   "name": "Barbell hip thrust",
+   "muscle": "glutes",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Shoulder blades on a bench.",
+    "Drive your hips up until your body is flat.",
+    "Tuck your chin and squeeze."
+   ],
+   "hold": 0,
+   "works": [
+    "glutes",
+    "hamstrings",
+    "quads"
+   ]
+  },
+  {
+   "id": "glute-bridge",
+   "name": "Glute bridge",
+   "muscle": "glutes",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Lie down with your feet flat.",
+    "Push through your heels to lift your hips.",
+    "Pause and squeeze at the top."
+   ],
+   "hold": 0,
+   "works": [
+    "glutes",
+    "hamstrings"
+   ]
+  },
+  {
+   "id": "leg-curl",
+   "name": "Lying leg curl",
+   "muscle": "hamstrings",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Hips stay down on the pad.",
+    "Curl your heels towards your glutes.",
+    "Lower for a count of three."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "calves"
+   ]
+  },
+  {
+   "id": "nordic-curl",
+   "name": "Nordic curl",
+   "muscle": "hamstrings",
+   "level": 2,
+   "gear": "None",
+   "cues": [
+    "Anchor your ankles.",
+    "Lower your body as slowly as you can.",
+    "Catch yourself with your hands."
+   ],
+   "hold": 0,
+   "works": [
+    "hamstrings",
+    "glutes"
+   ]
+  },
+  {
+   "id": "back-extension",
+   "name": "Back extension",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Bench",
+   "cues": [
+    "Hips on the pad, ankles locked.",
+    "Lower with a flat back.",
+    "Rise until your body is straight."
+   ],
+   "hold": 0,
+   "works": [
+    "lower back",
+    "glutes",
+    "hamstrings"
+   ]
+  },
+  {
+   "id": "calf-raise",
+   "name": "Standing calf raise",
+   "muscle": "calves",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Stand on the edge of a step.",
+    "Rise onto your toes and pause.",
+    "Lower until you feel a stretch."
+   ],
+   "hold": 0,
+   "works": [
+    "calves"
+   ]
+  },
+  {
+   "id": "seated-calf-raise",
+   "name": "Seated calf raise",
+   "muscle": "calves",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Pad on your thighs, just above the knee.",
+    "Lift your heels high.",
+    "Pause, then lower slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "calves"
+   ]
+  },
+  {
+   "id": "hip-abduction",
+   "name": "Hip abduction",
+   "muscle": "glutes",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Sit tall with your knees against the pads.",
+    "Push your knees apart.",
+    "Come back slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "glute_med",
+    "tfl",
+    "glute_max"
+   ]
+  },
+  {
+   "id": "hip-adduction",
+   "name": "Hip adduction",
+   "muscle": "quads",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Sit tall with pads inside your knees.",
+    "Squeeze your knees together.",
+    "Open slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "adductors"
+   ]
+  },
+  {
+   "id": "glute-kickback",
+   "name": "Cable glute kickback",
+   "muscle": "glutes",
+   "level": 0,
+   "gear": "Cable",
+   "cues": [
+    "Hold the frame and lean forward a little.",
+    "Push one leg straight back.",
+    "Don't arch your lower back."
+   ],
+   "hold": 0,
+   "works": [
+    "glute_max",
+    "hamstrings"
+   ]
+  },
+  {
+   "id": "bench-press",
+   "name": "Barbell bench press",
+   "muscle": "chest",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Feet flat, shoulder blades squeezed together.",
+    "Lower the bar to your lower chest.",
+    "Press up until your arms are straight."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "incline-bench",
+   "name": "Incline bench press",
+   "muscle": "chest",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Set the bench to about 30 degrees.",
+    "Lower the bar to your upper chest.",
+    "Press straight up."
+   ],
+   "hold": 0,
+   "works": [
+    "pec_upper",
+    "pec_mid",
+    "delt_front",
+    "triceps"
+   ]
+  },
+  {
+   "id": "dumbbell-bench",
+   "name": "Dumbbell bench press",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Dumbbells level with your chest.",
+    "Press up and slightly together.",
+    "Lower until your elbows are just below the bench."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "incline-dumbbell",
+   "name": "Incline dumbbell press",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Bench at about 30 degrees.",
+    "Start with dumbbells by your upper chest.",
+    "Press up until they nearly touch."
+   ],
+   "hold": 0,
+   "works": [
+    "pec_upper",
+    "pec_mid",
+    "delt_front",
+    "triceps"
+   ]
+  },
+  {
+   "id": "dumbbell-fly",
+   "name": "Dumbbell fly",
+   "muscle": "chest",
+   "level": 1,
+   "gear": "Dumbbells",
+   "cues": [
+    "Slight bend in your elbows, and keep it there.",
+    "Open your arms wide until you feel a stretch.",
+    "Hug them back together."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "delt_front",
+    "biceps"
+   ]
+  },
+  {
+   "id": "chest-press",
+   "name": "Machine chest press",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Handles level with mid-chest.",
+    "Push without locking your elbows.",
+    "Come back slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "pec-deck",
+   "name": "Pec deck",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "Machine",
+   "cues": [
+    "Arms just below shoulder height.",
+    "Squeeze the handles together in front of you.",
+    "Open slowly until you feel a stretch."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "cable-crossover",
+   "name": "Cable crossover",
+   "muscle": "chest",
+   "level": 1,
+   "gear": "Cable",
+   "cues": [
+    "Step forward with a slight lean.",
+    "Bring your hands together in front of your hips.",
+    "Let the cables pull you open slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "pec_lower",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "push-up",
+   "name": "Push-up",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Hands a little wider than your shoulders.",
+    "Body in one straight line.",
+    "Lower until your chest is just off the floor."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front",
+    "abs"
+   ]
+  },
+  {
+   "id": "incline-push-up",
+   "name": "Incline push-up",
+   "muscle": "chest",
+   "level": 0,
+   "gear": "Bench",
+   "cues": [
+    "Hands on a bench.",
+    "Lower your chest to the edge.",
+    "Push back up in one line."
+   ],
+   "hold": 0,
+   "works": [
+    "chest",
+    "triceps",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "dip",
+   "name": "Parallel bar dip",
+   "muscle": "triceps",
+   "level": 1,
+   "gear": "Dip bars",
+   "cues": [
+    "Start with straight arms.",
+    "Lean forward and bend your elbows.",
+    "Push back up without swinging."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps",
+    "pec_lower",
+    "chest",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "pullover",
+   "name": "Dumbbell pullover",
+   "muscle": "back",
+   "level": 1,
+   "gear": "Dumbbell",
+   "cues": [
+    "Hold one dumbbell above your chest.",
+    "Lower it behind your head with soft elbows.",
+    "Pull it back over your chest."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "chest",
+    "serratus_1",
+    "serratus_2",
+    "triceps"
+   ]
+  },
+  {
+   "id": "pull-up",
+   "name": "Pull-up",
+   "muscle": "back",
+   "level": 2,
+   "gear": "Pull-up bar",
+   "cues": [
+    "Start from a full hang.",
+    "Pull your elbows down to your ribs.",
+    "Get your chin over the bar."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "biceps",
+    "upper back",
+    "trap_lower",
+    "forearms"
+   ]
+  },
+  {
+   "id": "chin-up",
+   "name": "Chin-up",
+   "muscle": "biceps",
+   "level": 2,
+   "gear": "Pull-up bar",
+   "cues": [
+    "Palms facing you, hands shoulder-width.",
+    "Pull until your chin clears the bar.",
+    "Lower all the way down."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "lats",
+    "upper back",
+    "forearms"
+   ]
+  },
+  {
+   "id": "lat-pulldown",
+   "name": "Lat pulldown",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Cable",
+   "cues": [
+    "Thighs under the pads.",
+    "Pull the bar to your upper chest.",
+    "Lead with your elbows."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "biceps",
+    "upper back",
+    "trap_lower",
+    "forearms"
+   ]
+  },
+  {
+   "id": "seated-row",
+   "name": "Seated cable row",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Cable",
+   "cues": [
+    "Sit tall with soft knees.",
+    "Pull the handle to your belly button.",
+    "Squeeze your shoulder blades together."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "upper back",
+    "traps",
+    "biceps",
+    "delt_rear"
+   ]
+  },
+  {
+   "id": "barbell-row",
+   "name": "Barbell row",
+   "muscle": "back",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Hinge forward with a flat back.",
+    "Pull the bar to your belly button.",
+    "Lower it with control."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "upper back",
+    "traps",
+    "biceps",
+    "delt_rear",
+    "lower back"
+   ]
+  },
+  {
+   "id": "dumbbell-row",
+   "name": "One-arm dumbbell row",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Dumbbell",
+   "cues": [
+    "Hand and knee on a bench.",
+    "Pull the dumbbell to your hip.",
+    "Keep your back flat and still."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "upper back",
+    "traps",
+    "biceps",
+    "delt_rear"
+   ]
+  },
+  {
+   "id": "face-pull",
+   "name": "Face pull",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Cable",
+   "cues": [
+    "Rope at face height.",
+    "Pull towards your forehead.",
+    "Spread your hands as you pull."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_rear",
+    "upper back",
+    "trap_mid",
+    "trap_lower"
+   ]
+  },
+  {
+   "id": "straight-arm-pulldown",
+   "name": "Straight-arm pulldown",
+   "muscle": "back",
+   "level": 1,
+   "gear": "Cable",
+   "cues": [
+    "Slight lean, arms nearly straight.",
+    "Sweep the bar down to your thighs.",
+    "Feel it in the sides of your back."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "triceps",
+    "abs"
+   ]
+  },
+  {
+   "id": "shrug",
+   "name": "Dumbbell shrug",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Arms straight at your sides.",
+    "Lift your shoulders to your ears.",
+    "Hold, then lower slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "trap_upper",
+    "traps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "inverted-row",
+   "name": "Inverted row",
+   "muscle": "back",
+   "level": 0,
+   "gear": "Low bar",
+   "cues": [
+    "Hang under a bar with a straight body.",
+    "Pull your chest to the bar.",
+    "Lower until your arms are straight."
+   ],
+   "hold": 0,
+   "works": [
+    "lats",
+    "upper back",
+    "traps",
+    "biceps",
+    "delt_rear"
+   ]
+  },
+  {
+   "id": "overhead-press",
+   "name": "Barbell overhead press",
+   "muscle": "shoulders",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Bar on your front shoulders.",
+    "Squeeze your glutes and press straight up.",
+    "Move your head through at the top."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "triceps",
+    "trap_upper"
+   ]
+  },
+  {
+   "id": "dumbbell-shoulder-press",
+   "name": "Seated dumbbell press",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Back against the pad.",
+    "Start with dumbbells at ear height.",
+    "Press up without shrugging."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "triceps",
+    "trap_upper"
+   ]
+  },
+  {
+   "id": "arnold-press",
+   "name": "Arnold press",
+   "muscle": "shoulders",
+   "level": 1,
+   "gear": "Dumbbells",
+   "cues": [
+    "Start with palms facing you.",
+    "Rotate your hands as you press.",
+    "Finish with palms facing forward."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "triceps",
+    "trap_upper"
+   ]
+  },
+  {
+   "id": "lateral-raise",
+   "name": "Lateral raise",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Soft elbows.",
+    "Lift out to the sides.",
+    "Stop at shoulder height."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_side",
+    "delt_front",
+    "delt_rear",
+    "trap_upper"
+   ]
+  },
+  {
+   "id": "front-raise",
+   "name": "Front raise",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Palms facing your thighs.",
+    "Lift straight in front to eye level.",
+    "Lower slowly without swinging."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_front",
+    "pec_upper",
+    "delt_side"
+   ]
+  },
+  {
+   "id": "rear-delt-fly",
+   "name": "Rear delt fly",
+   "muscle": "shoulders",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Bend forward with a flat back.",
+    "Lift your arms out to the sides.",
+    "Lead with your elbows."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_rear",
+    "upper back",
+    "trap_mid"
+   ]
+  },
+  {
+   "id": "upright-row",
+   "name": "Upright row",
+   "muscle": "shoulders",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Hands shoulder-width on the bar.",
+    "Lift your elbows to shoulder height.",
+    "Keep the bar close to your body."
+   ],
+   "hold": 0,
+   "works": [
+    "delt_side",
+    "traps",
+    "biceps"
+   ]
+  },
+  {
+   "id": "pike-push-up",
+   "name": "Pike push-up",
+   "muscle": "shoulders",
+   "level": 1,
+   "gear": "None",
+   "cues": [
+    "Hips high, body in an upside-down V.",
+    "Lower the top of your head towards the floor.",
+    "Push back up."
+   ],
+   "hold": 0,
+   "works": [
+    "shoulders",
+    "triceps",
+    "trap_upper"
+   ]
+  },
+  {
+   "id": "barbell-curl",
+   "name": "Barbell curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "Barbell",
+   "cues": [
+    "Elbows pinned to your sides.",
+    "Curl the bar up without swinging.",
+    "Lower slower than you lift."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "dumbbell-curl",
+   "name": "Dumbbell curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Palms facing forward.",
+    "Curl up and squeeze.",
+    "Lower all the way down."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "hammer-curl",
+   "name": "Hammer curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Thumbs up the whole way.",
+    "Keep your elbows still.",
+    "No swinging."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "brachialis",
+    "forearms"
+   ]
+  },
+  {
+   "id": "incline-curl",
+   "name": "Incline dumbbell curl",
+   "muscle": "biceps",
+   "level": 1,
+   "gear": "Dumbbells",
+   "cues": [
+    "Lie back on an incline bench.",
+    "Let your arms hang behind you.",
+    "Curl without moving your upper arms."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "forearms"
+   ]
+  },
+  {
+   "id": "preacher-curl",
+   "name": "Preacher curl",
+   "muscle": "biceps",
+   "level": 0,
+   "gear": "Barbell",
+   "cues": [
+    "Upper arms flat on the pad.",
+    "Curl up without lifting your elbows.",
+    "Don't drop the weight at the bottom."
+   ],
+   "hold": 0,
+   "works": [
+    "biceps",
+    "brachialis",
+    "forearms"
+   ]
+  },
+  {
+   "id": "cable-pushdown",
+   "name": "Cable pushdown",
+   "muscle": "triceps",
+   "level": 0,
+   "gear": "Cable",
+   "cues": [
+    "Elbows stay at your ribs.",
+    "Push until your arms are straight.",
+    "Let the bar rise slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps"
+   ]
+  },
+  {
+   "id": "rope-pushdown",
+   "name": "Rope pushdown",
+   "muscle": "triceps",
+   "level": 0,
+   "gear": "Cable",
+   "cues": [
+    "Hold the rope with your thumbs up.",
+    "Push down and spread the ends.",
+    "Elbows stay still."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps"
+   ]
+  },
+  {
+   "id": "overhead-extension",
+   "name": "Overhead triceps extension",
+   "muscle": "triceps",
+   "level": 0,
+   "gear": "Dumbbell",
+   "cues": [
+    "Hold one dumbbell with both hands.",
+    "Lower it behind your head.",
+    "Keep your elbows pointing forward."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps"
+   ]
+  },
+  {
+   "id": "skull-crusher",
+   "name": "Skull crusher",
+   "muscle": "triceps",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Lie down with the bar above your chest.",
+    "Bend only your elbows.",
+    "Lower the bar to your forehead."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps"
+   ]
+  },
+  {
+   "id": "close-grip-bench",
+   "name": "Close-grip bench press",
+   "muscle": "triceps",
+   "level": 1,
+   "gear": "Barbell",
+   "cues": [
+    "Hands shoulder-width apart.",
+    "Elbows tucked close to your body.",
+    "Press straight up."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps",
+    "chest",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "kickback",
+   "name": "Triceps kickback",
+   "muscle": "triceps",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Bend forward, upper arms level with your back.",
+    "Straighten your arms behind you.",
+    "Squeeze, then bend slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps",
+    "delt_rear"
+   ]
+  },
+  {
+   "id": "bench-dip",
+   "name": "Bench dip",
+   "muscle": "triceps",
+   "level": 0,
+   "gear": "Bench",
+   "cues": [
+    "Hands on the edge of a bench.",
+    "Lower until your elbows reach 90 degrees.",
+    "Push back up."
+   ],
+   "hold": 0,
+   "works": [
+    "triceps",
+    "chest",
+    "delt_front"
+   ]
+  },
+  {
+   "id": "wrist-curl",
+   "name": "Wrist curl",
+   "muscle": "forearms",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Forearms resting on your thighs.",
+    "Curl only your wrists.",
+    "Let the weight roll down slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "forearms"
+   ]
+  },
+  {
+   "id": "plank",
+   "name": "Plank",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Elbows under your shoulders.",
+    "Squeeze your glutes and stomach.",
+    "Hold a straight line and breathe."
+   ],
+   "hold": 30,
+   "works": [
+    "abs",
+    "obliques",
+    "shoulders",
+    "quads"
+   ]
+  },
+  {
+   "id": "side-plank",
+   "name": "Side plank",
+   "muscle": "core",
+   "level": 1,
+   "gear": "None",
+   "cues": [
+    "Elbow under your shoulder.",
+    "Lift your hips into a straight line.",
+    "Hold, then swap sides."
+   ],
+   "hold": 30,
+   "works": [
+    "obliques",
+    "abs",
+    "glute_med"
+   ]
+  },
+  {
+   "id": "crunch",
+   "name": "Crunch",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Knees bent, feet flat.",
+    "Curl your ribs towards your hips.",
+    "Lower back stays on the floor."
+   ],
+   "hold": 0,
+   "works": [
+    "abs",
+    "obliques"
+   ]
+  },
+  {
+   "id": "sit-up",
+   "name": "Sit-up",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Feet flat on the floor.",
+    "Sit all the way up.",
+    "Roll back down slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "abs",
+    "obliques",
+    "rectus_femoris"
+   ]
+  },
+  {
+   "id": "leg-raise",
+   "name": "Lying leg raise",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Lie flat with your hands by your hips.",
+    "Lift straight legs to vertical.",
+    "Lower them without touching the floor."
+   ],
+   "hold": 0,
+   "works": [
+    "abs_4",
+    "abs",
+    "rectus_femoris"
+   ]
+  },
+  {
+   "id": "hanging-leg-raise",
+   "name": "Hanging leg raise",
+   "muscle": "core",
+   "level": 2,
+   "gear": "Pull-up bar",
+   "cues": [
+    "Hang without swinging.",
+    "Lift your legs to hip height or higher.",
+    "Lower them slowly."
+   ],
+   "hold": 0,
+   "works": [
+    "abs_4",
+    "abs",
+    "obliques",
+    "forearms"
+   ]
+  },
+  {
+   "id": "cable-crunch",
+   "name": "Cable crunch",
+   "muscle": "core",
+   "level": 1,
+   "gear": "Cable",
+   "cues": [
+    "Kneel below a high pulley.",
+    "Curl your ribs towards your hips.",
+    "Your hips stay still."
+   ],
+   "hold": 0,
+   "works": [
+    "abs",
+    "obliques"
+   ]
+  },
+  {
+   "id": "russian-twist",
+   "name": "Russian twist",
+   "muscle": "core",
+   "level": 0,
+   "gear": "Plate",
+   "cues": [
+    "Lean back with your feet off the floor.",
+    "Turn your shoulders side to side.",
+    "Move your chest, not only your hands."
+   ],
+   "hold": 0,
+   "works": [
+    "obliques",
+    "abs"
+   ]
+  },
+  {
+   "id": "bicycle-crunch",
+   "name": "Bicycle crunch",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Hands by your ears.",
+    "Bring one elbow towards the opposite knee.",
+    "Straighten the other leg."
+   ],
+   "hold": 0,
+   "works": [
+    "obliques",
+    "abs",
+    "rectus_femoris"
+   ]
+  },
+  {
+   "id": "dead-bug",
+   "name": "Dead bug",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Press your lower back into the floor.",
+    "Lower the opposite arm and leg.",
+    "Move slowly and swap sides."
+   ],
+   "hold": 0,
+   "works": [
+    "abs",
+    "obliques"
+   ]
+  },
+  {
+   "id": "mountain-climber",
+   "name": "Mountain climber",
+   "muscle": "core",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Start at the top of a push-up.",
+    "Drive one knee towards your chest.",
+    "Swap legs quickly, hips level."
+   ],
+   "hold": 30,
+   "works": [
+    "abs",
+    "obliques",
+    "shoulders",
+    "quads",
+    "rectus_femoris"
+   ]
+  },
+  {
+   "id": "ab-wheel",
+   "name": "Ab wheel rollout",
+   "muscle": "core",
+   "level": 2,
+   "gear": "Ab wheel",
+   "cues": [
+    "Kneel with the wheel under your shoulders.",
+    "Roll forward with a braced stomach.",
+    "Pull back without sagging."
+   ],
+   "hold": 0,
+   "works": [
+    "abs",
+    "lats",
+    "obliques",
+    "shoulders"
+   ]
+  },
+  {
+   "id": "bird-dog",
+   "name": "Bird dog",
+   "muscle": "back",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Start on hands and knees.",
+    "Reach out the opposite arm and leg.",
+    "Hold without tipping."
+   ],
+   "hold": 0,
+   "works": [
+    "lower back",
+    "glutes",
+    "delt_front",
+    "abs"
+   ]
+  },
+  {
+   "id": "jumping-jack",
+   "name": "Jumping jack",
+   "muscle": "calves",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Jump your feet wide.",
+    "Swing your arms overhead.",
+    "Land softly."
+   ],
+   "hold": 30,
+   "works": [
+    "calves",
+    "shoulders",
+    "adductors",
+    "glute_med",
+    "quads"
+   ]
+  },
+  {
+   "id": "high-knees",
+   "name": "High knees",
+   "muscle": "calves",
+   "level": 0,
+   "gear": "None",
+   "cues": [
+    "Run on the spot.",
+    "Bring your knees to hip height.",
+    "Stay light on your toes."
+   ],
+   "hold": 30,
+   "works": [
+    "calves",
+    "quads",
+    "abs",
+    "glutes"
+   ]
+  },
+  {
+   "id": "farmers-carry",
+   "name": "Farmer's carry",
+   "muscle": "forearms",
+   "level": 0,
+   "gear": "Dumbbells",
+   "cues": [
+    "Pick up heavy dumbbells.",
+    "Stand tall with your shoulders back.",
+    "Take short, steady steps."
+   ],
+   "hold": 30,
+   "works": [
+    "forearms",
+    "traps",
+    "abs",
+    "obliques",
+    "calves"
+   ]
+  },
+  {
+   "id": "jump-rope",
+   "name": "Skipping rope",
+   "muscle": "calves",
+   "level": 1,
+   "gear": "Rope",
+   "cues": [
+    "Elbows close to your sides.",
+    "Turn the rope with your wrists.",
+    "Small, quick hops."
+   ],
+   "hold": 30,
+   "works": [
+    "calves",
+    "forearms",
+    "shoulders",
+    "quads"
+   ]
+  }
+ ]
+}

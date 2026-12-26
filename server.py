@@ -1,89 +1,109 @@
-"""Runs Kintore on this computer: serves the app and recognises gym machines in photos with Gemma 4 on Sarvam.
+"""Runs Kintore: serves the app and its four API routes. The routes themselves are in backend/.
 
 python server.py [port]
 
-For this computer only. Before putting /api/scan online, limit how often each visitor can call it.
+It listens on this computer only. To put it online, set these environment variables:
+  SARVAM_API_KEY  the key, if there is no .env file
+  HOST=0.0.0.0    accept visitors from outside
+  PORT            most hosts set this themselves
+  TRUST_PROXY=1   only behind a host's proxy: tell visitors apart by the address the proxy adds
 """
-import base64, json, os, re, sys
+import json
+import os
+import re
+import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from sarvamai import SarvamAI
 
+from backend.ask import ask
+from backend.common import BadRequest, Busy, Limiter
+from backend.plan import plan
+from backend.scan import scan
+from backend.voice import voice
+
 ROOT = Path(__file__).resolve().parent
-MACHINES = json.loads((ROOT / "frontend" / "equipment.json").read_text("utf8"))
-IDS = {m["id"] for m in MACHINES}
-PROMPT = ("Which gym equipment is the main subject of this photo, closest to the camera? Reply with one id only.\n"
-          + "\n".join(f'{m["id"]}: {m["name"]}, {m["looks"]}' for m in MACHINES)
-          + "\nnone: no gym equipment, or something that is not in this list")
-MAX_BYTES = 2_000_000
+# Each route and the largest request it accepts, in bytes
+ROUTES = {"/api/plan": (plan, 50_000), "/api/voice": (voice, 10_000), "/api/ask": (ask, 10_000), "/api/scan": (scan, 2_000_000)}
 
 
 def api_key():
     env = ROOT / ".env"
-    found = re.search(r"^SARVAM_API_KEY=(\S+)", env.read_text(), re.M) if env.exists() else None
+    found = re.search(r"^SARVAM_API_KEY=(\S+)", env.read_text("utf8"), re.M) if env.exists() else None
     return os.environ.get("SARVAM_API_KEY") or (found and found[1]) or sys.exit("Add SARVAM_API_KEY to .env first.")
-
-
-def read_photo(body):
-    """The photo as a data URI, or ValueError if it is not a JPEG."""
-    image = json.loads(body)["image"]
-    head = "data:image/jpeg;base64,"
-    if not isinstance(image, str) or not image.startswith(head) or not base64.b64decode(image[len(head):], validate=True).startswith(b"\xff\xd8\xff"):
-        raise ValueError("not a JPEG")
-    return image
-
-
-def pick(reply):
-    """The machine id in the model's reply, or None."""
-    word = re.search(r"[a-z]+(?:-[a-z]+)*", (reply or "").lower())
-    return word[0] if word and word[0] in IDS else None
-
-
-def recognise(client, image):
-    r = client.chat.completions_v2(model="gemma4", max_tokens=30, temperature=0, messages=[{"role": "user", "content": [
-        {"type": "image_url", "image_url": {"url": image}}, {"type": "text", "text": PROMPT}]}])
-    return pick(r.choices[0].message.content)
 
 
 class App(SimpleHTTPRequestHandler):
     client = None
+    limiter = Limiter()
+    trust_proxy = False
+    timeout = 30  # drop connections that stop sending
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
-    def reply(self, status, data):
-        body = json.dumps(data).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+    def reply(self, status, data, headers={}):
+        body, kind = (data, "audio/mpeg") if isinstance(data, bytes) else (json.dumps(data, ensure_ascii=False).encode(), "application/json")
+        try:
+            self.send_response(status)
+            for name, value in {"Content-Type": kind, "Content-Length": str(len(body)), **headers}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            self.close_connection = True  # the visitor left before the answer was ready
+
+    def visitor(self):
+        # Anyone can write this header, so only the last address counts: our own proxy added that one
+        sent = self.headers.get_all("X-Forwarded-For") if self.trust_proxy else None
+        return sent[-1].split(",")[-1].strip() if sent else self.client_address[0]
+
+    def read_body(self, limit):
+        # Other websites can't send JSON here without asking the browser first, so they can't spend the credits
+        size = self.headers.get("Content-Length") or ""
+        if self.headers.get_content_type() != "application/json" or not re.fullmatch(r"[0-9]{1,9}", size) or not 0 < int(size) <= limit:
+            self.close_connection = True
+            raise BadRequest(f"send JSON of up to {limit} bytes")
+        try:
+            body = json.loads(self.rfile.read(int(size)))
+        except (ValueError, RecursionError):
+            body = None
+        if not isinstance(body, dict):
+            raise BadRequest("send a JSON object")
+        return body
 
     def do_POST(self):
-        size = int(self.headers.get("Content-Length") or 0)
-        if self.path != "/api/scan":
+        if self.path not in ROUTES:
             self.close_connection = True
             return self.reply(404, {"error": "not found"})
-        # Only our own page can send JSON here, so other websites can't spend the credits
-        if self.headers.get("Content-Type") != "application/json" or not 0 < size <= MAX_BYTES:
-            self.close_connection = True
-            return self.reply(400, {"error": "send a JPEG under 2 MB as JSON"})
+        route, limit = ROUTES[self.path]
         try:
-            image = read_photo(self.rfile.read(size))
-        except (ValueError, KeyError, TypeError):
-            return self.reply(400, {"error": "send a JPEG under 2 MB as JSON"})
-        try:
-            self.reply(200, {"id": recognise(self.client, image)})
+            body = self.read_body(limit)
+            result = route(self.client, body, lambda kind: self.limiter.spend(kind, self.visitor()))
+        except BadRequest as e:
+            return self.reply(400, {"error": str(e)})
+        except Busy as e:
+            return self.reply(429, {"error": str(e)}, {"Retry-After": str(e.wait)})
         except Exception as e:
-            print("scan failed:", type(e).__name__, file=sys.stderr)
-            self.reply(502, {"error": "the scanner is not available"})
+            # Not the whole error: it can hold what the visitor wrote
+            print(f"{self.path} failed:", type(e).__name__, getattr(e, "status_code", None) or "", file=sys.stderr)
+            return self.reply(502, {"error": "the coach is not available"})
+        self.reply(200, result)
+
+
+def main():
+    port = int(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("PORT") or 5173)
+    host = os.environ.get("HOST") or "127.0.0.1"
+    App.client = SarvamAI(api_subscription_key=api_key(), timeout=30)
+    App.trust_proxy = os.environ.get("TRUST_PROXY") == "1"
+    server = ThreadingHTTPServer((host, port), partial(App, directory=ROOT / "frontend"))
+    print(f"Kintore is running at http://{host}:{port}", flush=True)
+    server.serve_forever()
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 5173
-    App.client = SarvamAI(api_subscription_key=api_key(), timeout=30)
-    print(f"Kintore is running at http://127.0.0.1:{port}")
-    ThreadingHTTPServer(("127.0.0.1", port), partial(App, directory=ROOT / "frontend")).serve_forever()
+    main()

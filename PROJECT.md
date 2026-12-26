@@ -17,9 +17,6 @@ The point of the app is **learning new exercises**, not logging workouts. When a
 
 Agreed, but not built:
 
-- **Sarvam plan:** the app already asks `/api/plan` when a ready-made workout opens. Until that route exists, the app picks the exercises itself, new ones first.
-- **Bulbul voice:** the app already talks through every set, with the phone's own voice. It switches to Bulbul when `/api/voice` exists.
-- **Ask about this exercise:** the screen is built and waits for `/api/ask`. Answers cover that exercise only.
 - **Android app:** wrap the web app with Capacitor once the screens settle.
 
 These are still open, so ask before building them:
@@ -53,9 +50,9 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 | Part | Folder | Owner |
 |---|---|---|
 | Frontend | `frontend/` | Frontend teammate |
-| Sarvam calls and API | `backend/` (not created yet), `server.py` | Backend teammate |
+| Sarvam calls and API | `backend/`, `server.py`, `test_server.py` | Backend teammate |
 
-The frontend side never builds API routes. It builds what the user sees, calls the routes below, and falls back when one is missing. `server.py` (machine scan) was written early by the frontend side; it now belongs to the backend.
+The frontend side never builds API routes. It builds what the user sees, calls the routes below, and falls back when one is missing.
 
 Stay in your own folder. If a change needs the other side, agree on it first, then update this file in the same commit.
 
@@ -63,11 +60,11 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 - **Works:** onboarding (language, then four questions that the 3D body acts out, then a first move to learn), 3D male and female body, 88 animated exercises, routines, create workout, set-by-set workout with a rep counter, daily move, streak, levels, 11 languages, rest timer, muscle ranks, and a ghost of your last workout that you try to beat by one rep. The app counts the figure's reps, so the rest screen lets people correct the number. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`. For Bulbul, pick a warm, energetic speaker.
-- **Works without Sarvam for now:** the voice coach uses the phone's own voice, which may not speak every language.
+- **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, but **have not run with a real key yet**. Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: nobody has heard the voices we picked.
+- **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed voice or plan request is enough, and it stays that way until the app is reloaded.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
-- **Scan a machine:** works on this computer through `server.py`. Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
-- **Not connected:** voice, plan and ask. "Ask the coach" shows an error until the backend exists.
-- **Missing:** the rest of the backend, the Android app and a live link.
+- **Scan a machine:** Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
+- **Missing:** the Android app and a live link.
 
 ## How the 3D figure works
 
@@ -89,9 +86,25 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 - **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about 25 seconds. `rig.test.js` checks the result.
 - **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
 
+## How the backend works
+
+`server.py` serves the app and hands each request to a file in `backend/`. It needs only Python and `sarvamai`.
+
+| File | Job |
+|---|---|
+| `plan.py`, `voice.py`, `ask.py`, `scan.py` | One route each |
+| `common.py` | Input checks, caches, visitor limits (`LIMITS`) and the call to Sarvam 105B |
+| `exercises.json` | A copy of the app's exercise list, made by `export.mjs` |
+| `check.py` | Calls everything with the real key: `python -m backend.check [photo.jpg]`, about 30 calls |
+| `cache/` | Voice clips already made. Git ignores it, and it is safe to delete |
+
+- **After changing `frontend/exercises.js`,** run `node backend/export.mjs`. A test fails if you forget.
+- **The model only picks.** Names and cues always come from our own list, and sets or reps outside a safe range are replaced with ours.
+- **To change a voice,** edit `SPEAKERS` in `voice.py`.
+
 ## Contract between frontend and backend
 
-**This is a proposal.** `/api/scan` works in `server.py`. The other three do not exist yet. Change them here if you need something different.
+All four routes exist. Errors are JSON, `{ "error": "..." }`: `400` for wrong input, `429` with `Retry-After` when a limit is used up, `502` when Sarvam fails or its reply can't be used.
 
 ### `POST /api/plan`
 
@@ -106,7 +119,7 @@ Request:
 - `goal`: `strength`, `muscle` or `fitness`
 - `muscle`: `chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `core`, `back`, `glutes`, `quads`, `hamstrings` or `calves`
 
-Also send `done`, the ids the user already did, so the plan can favour new ones: `"done": ["lat-pulldown"]`.
+`done` is optional: the ids the user already did, so the plan can favour new ones: `"done": ["lat-pulldown"]`.
 
 Response, 2 or 3 exercises:
 
@@ -124,7 +137,7 @@ Response, 2 or 3 exercises:
 
 `target` is display text, such as `10 reps` or `30 sec`. `sets` is a whole number.
 
-`id` must be one of the ids in `frontend/exercises.js`, or the figure has nothing to show. Give the model the list for the user's level and reject anything else.
+`id` must be one of the ids in `frontend/exercises.js`, or the figure has nothing to show. The model only sees the list for the user's level, and anything else is dropped.
 
 The app calls this once for each muscle in the workout, all at the same time, so a full-body day makes 5 calls. It waits up to 8 seconds, checks the reply with `fromPlans()` in `frontend/plan.js`, and picks the exercises itself if anything is wrong. `target` must be exactly like `10 reps`, or `30 sec` for exercises that have `hold` in `exercises.js`.
 
@@ -132,7 +145,7 @@ The app calls this once for each muscle in the workout, all at the same time, so
 
 Request: `{ "text": "Set 1 of 3. Ten reps.", "language": "en-IN" }`
 
-Response: the audio file, with the right `Content-Type`.
+`text` can be up to 700 characters. Response: an MP3, `audio/mpeg`.
 
 `frontend/voice.js` already calls this at every set and rep, and falls back to the phone's voice if it fails. Use the phone's language codes: `hi-IN`, `ta-IN`, `od-IN` and so on.
 
@@ -142,7 +155,7 @@ Request: `{ "image": "data:image/jpeg;base64,..." }`, under 2 MB. The app shrink
 
 Response: `{ "id": "leg-press" }`, an id from `frontend/equipment.json`, or `null` if it sees none of them.
 
-`server.py` is a small server for our own computers. Move `recognise()`, `read_photo()` and `pick()` into the backend when it exists. Never store the photos, because other people may be in them.
+Never store the photos, because other people may be in them.
 
 ### `POST /api/ask`
 
@@ -150,7 +163,7 @@ Request: `{ "exercise": "Arnold press", "question": "How do I make this harder?"
 
 Response: `{ "answer": "..." }`, two or three short sentences, so it can also be read aloud.
 
-`frontend/app.js` already calls this. Refuse questions that are not about the exercise. For pain or injury, tell the user to stop and see a professional.
+`question` can be up to 300 characters. `exercise` is the English name from `exercises.js`. The coach refuses questions that are not about the exercise. For pain or injury, it tells the user to stop and see a professional.
 
 ### Backend must
 
