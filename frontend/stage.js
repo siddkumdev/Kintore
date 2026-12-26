@@ -217,6 +217,7 @@ export class Stage {
     this.morph?.stop();
     this.exercise = ex ?? null;
     this.haunted = false;
+    this.pace = null; // seconds per rep, if not the exercise's own
     this.clock = 0;
     this.props.clear();
     this.work = new Float32Array(this.info.parts.length);
@@ -315,7 +316,7 @@ export class Stage {
     if (ex) {
       if (this.playing) {
         const before = this.clock;
-        this.clock = (this.clock + dt / (ex.secs ?? 3.6)) % 1;
+        this.clock = (this.clock + dt / (this.pace ?? ex.secs ?? 3.6)) % 1;
         if (this.clock < before) this.onRep?.();
       }
       p = this.at(this.clock);

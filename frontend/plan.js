@@ -29,6 +29,13 @@ const suits = (x, { level, kit }) => x.level <= level && canDo(x, kit);
 
 export const dose = (x, goal) => ({ ...SCHEME[goal], ...(x.hold && { reps: 0, secs: x.hold }) });
 
+// Seconds per rep for the next set, from how long the last one really took. About 2 of those seconds go on putting the weight down.
+export function paceOf(before, took, reps) {
+  const own = (took - 2) / reps;
+  // Far off the old pace means a mistaken tap or a long break
+  return own >= before / 3 && own <= before * 2.5 ? Math.round(own * 10) / 10 : before;
+}
+
 // What to aim for in a set. One rep (or 5 seconds) more than last time, up to 5 steps over the plan.
 // After that, weighted exercises start over with a little more weight.
 export function aim(x, dose, last) {

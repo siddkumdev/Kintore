@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { COACH, coachMoment } from "./coach.js";
-import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, rankOf, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, aim, paceOf, rankOf, fromPlans, areaOf, canDo, forArea, planFor, routineFor, movesOn, moveOfTheDay, progress, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
 
 const LEVELS = [0, 1, 2];
 
@@ -109,13 +109,21 @@ test("a plan from the backend is checked before it is used", () => {
 test("the coach is friendly first and strict only for the last reps", () => {
   const set = (goal, secs) => Array.from({ length: goal }, (_, i) => coachMoment(i + 1, { goal, secs }));
   const said = (goal, secs) => set(goal, secs).map((m) => m?.say ?? "-").join(" ");
-  assert.equal(said(10), "- - - - half - three two one praise");
-  assert.equal(said(6), "- - three two one praise");
-  assert.equal(said(1), "praise");
+  assert.equal(said(10), "- - - - half - three two one there");
+  assert.equal(said(6), "- - three two one there");
+  assert.equal(said(1), "there");
   assert.equal(said(20, true), "- - - - - - - - - ten - - - - five - - - - praise");
   assert.deepEqual(set(10).map((m) => !!m?.strict).lastIndexOf(false), 9);
   assert.equal(set(10).filter((m) => m?.strict).length, 3);
   for (const goal of [5, 9, 15, 30]) for (const m of [...set(goal), ...set(goal, true)]) assert.ok(!m || COACH[m.say]);
+});
+
+test("the figure learns your pace from how long a set took", () => {
+  assert.equal(paceOf(4.5, 62, 10), 6);
+  assert.equal(paceOf(4.5, 27, 10), 2.5);
+  assert.equal(paceOf(4.5, 3, 10), 4.5); // tapped by mistake
+  assert.equal(paceOf(4.5, 400, 10), 4.5); // put the phone away
+  assert.equal(paceOf(4.5, 30, 0), 4.5);
 });
 
 test("a full bar moves you up a level", () => {

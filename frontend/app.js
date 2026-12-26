@@ -1,6 +1,6 @@
-import { LIST, BY_ID, KIT, AREAS, ROUTINES, WEEKS, RANKS, REST, aim, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, canDo, forUser, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
+import { LIST, BY_ID, KIT, AREAS, ROUTINES, WEEKS, RANKS, REST, aim, paceOf, rankOf, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, canDo, forUser, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, daysThisWeek, streak, glow, dayPlan } from "./plan.js";
 import { LANGUAGES, setLanguage, t } from "./lang.js";
-import { speak, hush } from "./voice.js";
+import { speak, hush, talking } from "./voice.js";
 import { COACH, coachMoment } from "./coach.js";
 import { Stage } from "./stage.js";
 import { morph } from "./morph.js";
@@ -298,7 +298,7 @@ const SCREENS = {
     const { kit } = me(), short = mine && kit && r.ids.some((id) => !canDo(BY_ID[id], kit));
     const begin = (voice) => () => {
       routine = r;
-      run = { voice, at: 0, set: 1, count: 0, sets: [], fresh: 0, beaten: 0, restEnd: 0, ranks: ranks() };
+      run = { voice, at: 0, set: 1, count: 0, sets: [], fresh: 0, beat: new Set(), restEnd: 0, begin: 0, on: false, ranks: ranks() };
       go("train");
     };
     return {
@@ -318,13 +318,13 @@ const SCREENS = {
     stage.setGhost(!rest && a.ghost > 0);
     run.count = run.time = 0;
     stage.playing = true;
-    stage.clock = 0;
+    stage.pace = a.secs ? null : paceFor(x);
     const top = html`${heading(t(rest ? "Rest" : x.name), "start")}<small>${run.at + 1}/${routine.ids.length}</small>`, set = `${t("Set")} ${run.set}/${d.sets}`;
     if (rest) return {
       top,
       panel: html`<div class="count"><b id="count"></b><span>${t("{n} sec", { n: "" })}</span></div>
         <p class="cue"><small>${t("Next")}</small><br>${t(x.name)}, ${set}</p>
-        <div class="did"><span>${t("You did")}</span><button data-do="less" aria-label="${t("One less")}">−</button><b id="did" aria-live="polite">${did()}</b><button data-do="plus" aria-label="${t("One more")}">+</button></div>
+        ${didRow(t("You did"))}
         <div class="pair"><button data-do="more">${t("Add 15 sec")}</button><button class="main" data-do="skip">${t("Skip rest")}</button></div>`,
       do: {
         more: () => (run.restEnd += 15000), skip: endRest,
@@ -332,20 +332,36 @@ const SCREENS = {
       },
     };
     const cue = t(x.cues[(run.set - 1) % x.cues.length]), nudge = a.heavier ? t("Add a little weight this time.") : a.ghost ? t("Last time: {n}. Beat your ghost.", { n: units(a.ghost) }) : "";
+    // Tapped Start: a few seconds to get in position, then the set runs until "Set done"
+    if (run.begin) return {
+      top,
+      panel: html`<div class="count"><b id="count"></b><span id="of">${t("Get in position")}</span><small>${set}</small></div>
+        <p class="cue" aria-live="polite">${run.cue}</p>
+        ${a.secs ? "" : `<div class="did pace"><span id="pace">${paceText(x)}</span><button data-do="slower">${t("Slower")}</button><button data-do="faster">${t("Faster")}</button></div>`}
+        <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="next">${t("Start now")}</button></div>`,
+      do: {
+        ask: () => ask(x), slower: () => setPace(x, 1.15), faster: () => setPace(x, 1 / 1.15),
+        next: () => { if (run.on) nextSet(x, d); else run.begin = Date.now(); },
+      },
+    };
     const opener = run.set > 1 && run.set === d.sets ? "lastSet" : !run.at && run.set === 1 && "hello";
     tell(opener && line(opener), run.set === 1 && t(x.name), opener !== "lastSet" && `${t("Set")} ${run.set}`, nudge, cue);
     return {
       top,
-      panel: html`<div class="count"><b id="count">0</b><span>/ ${units(a.goal)}</span><small>${set}</small></div>
+      panel: html`<div class="count"><b>${a.goal}</b><span>${t(a.secs ? "{n} sec" : "{n} reps", { n: "" })}</span><small>${set}</small></div>
         <p class="cue" aria-live="polite">${(run.cue = `${nudge ? `<strong>${nudge}</strong><br>` : ""}${cue}`)}</p>
-        <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="next">${t("Set done")}</button></div>`,
-      do: { ask: () => ask(x), next: () => nextSet(x, d) },
+        <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="go">${t("Start set")}</button></div>`,
+      do: { ask: () => ask(x), go: () => {
+        run.begin = Date.now() + 5000;
+        if (!talking()) tell(t("Get in position"));
+        render();
+      } },
     };
   },
 
   done() {
     if (!run) return go("");
-    const areas = [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))], { fresh, beaten } = run, count = routine.ids.length;
+    const areas = [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))], { fresh } = run, count = routine.ids.length;
     const now = ranks(), up = areas.filter((a) => now[a] > run.ranks[a]);
     run = null;
     figure(null, { yaw: 0, tilt: 4, dist: 3.6, look: [0, 0.93, 0] });
@@ -354,7 +370,8 @@ const SCREENS = {
     if (count && state.voiceOn) speak(t(bye), `${state.language}-IN`);
     return {
       top: html`<h1>${t("Workout done")}</h1>`,
-      panel: html`<p>${t(bye)}</p><div class="level big">${bar()}</div>${up.map((a) => `<p class="up">${t("{muscle} reached {rank}", { muscle: t(AREA_NAMES[a]), rank: t(RANKS[now[a]][0]) })}</p>`).join("")}<p>${t("Exercises finished: {n}. New to you: {m}.", { n: count, m: fresh })}${beaten ? ` ${t("Ghost beaten: {n} sets.", { n: beaten })}` : ""}</p><p>${t("{n} of {of} days this week", { n: daysThisWeek(state.trainedDays ?? []), of: me().days })}</p><a href="#/" class="button main">${t("See my body")}</a>`,
+      panel: html`<p>${t(bye)}</p><div class="level big">${bar()}</div>${up.map((a) => `<p class="up">${t("{muscle} reached {rank}", { muscle: t(AREA_NAMES[a]), rank: t(RANKS[now[a]][0]) })}</p>`).join("")}<p>${t("Exercises finished: {n}. New to you: {m}.", { n: count, m: fresh })} <span id="beaten">${beaten()}</span></p>${didRow(t("Your last set"))}<p>${t("{n} of {of} days this week", { n: daysThisWeek(state.trainedDays ?? []), of: me().days })}</p><a href="#/" class="button main">${t("See my body")}</a>`,
+      do: { less: () => fixCount(-1), plus: () => fixCount(1) },
     };
   },
 
@@ -493,9 +510,26 @@ function rise() {
   };
 }
 
+const paceFor = (x) => state.pace?.[x.id] ?? (x.secs ?? 3.6) * 1.25;
+const paceText = (x) => t("{n} sec a rep", { n: Math.round(paceFor(x) * 10) / 10 });
+function setPace(x, by) {
+  state.pace = { ...state.pace, [x.id]: stage.pace = Math.min(Math.max(paceFor(x) * by, 1), 12) };
+  $("#pace").textContent = paceText(x);
+  save();
+}
+
+// The set finished last, which people can still correct
+let prev = null;
 function nextSet(x, d) {
-  run.sets[run.set - 1] = run.count;
-  run.prev = { sets: run.sets, i: run.set - 1, secs: run.aim.secs };
+  const { goal, secs, ghost } = run.aim, took = (Date.now() - run.begin) / 1000;
+  if (took < 1) return; // a double tap on Start
+  // Whoever taps "Set done" has done the set. Our own count is an estimate, so it only matters when they stop early.
+  const reps = !secs && run.count >= goal / 2 ? goal : run.count;
+  run.sets[run.set - 1] = reps;
+  prev = { x, sets: run.sets, i: run.set - 1, secs, ghost, took, before: paceFor(x), beat: run.beat, key: `${run.at}/${run.set}` };
+  learnFrom(prev);
+  run.begin = 0;
+  run.on = false;
   if (run.set++ >= d.sets) {
     if (!state.learned[x.id]) run.fresh++;
     state.learned[x.id] = (state.learned[x.id] ?? 0) + 1;
@@ -511,19 +545,29 @@ function nextSet(x, d) {
     run.at++;
     navigator.vibrate?.(40);
   }
+  save();
   if (run.at >= routine.ids.length) return go("done");
   run.restEnd = Date.now() + REST[me().goal] * 1000;
   run.warned = false;
-  tell(line("rest"));
+  tell(!secs && reps >= goal && line("praise"), line("rest"));
   render();
 }
 
 // The app counts the figure's reps, so people can correct what they really did in the last set
-const did = () => t(run.prev.secs ? "{n} sec" : "{n} reps", { n: run.prev.sets[run.prev.i] });
+// How many reps people really did decides their pace and whether they beat the ghost
+function learnFrom({ x, sets, i, secs, ghost, took, before, beat, key }) {
+  beat[ghost && sets[i] > ghost ? "add" : "delete"](key);
+  if (!secs) state.pace = { ...state.pace, [x.id]: paceOf(before, took, sets[i]) };
+}
+const did = () => t(prev.secs ? "{n} sec" : "{n} reps", { n: prev.sets[prev.i] });
+const didRow = (label) => `<div class="did"><span>${label}</span><button data-do="less" aria-label="${t("One less")}">−</button><b id="did" aria-live="polite">${did()}</b><button data-do="plus" aria-label="${t("One more")}">+</button></div>`;
+const beaten = () => prev.beat.size ? t("Ghost beaten: {n} sets.", { n: prev.beat.size }) : "";
 function fixCount(by) {
-  const { sets, i, secs } = run.prev;
+  const { sets, i, secs } = prev;
   sets[i] = Math.min(Math.max(sets[i] + by * (secs ? 5 : 1), 0), secs ? 600 : 100);
+  learnFrom(prev);
   $("#did").textContent = did();
+  if ($("#beaten")) $("#beaten").textContent = beaten();
   save();
 }
 
@@ -533,19 +577,28 @@ function endRest() {
   render();
 }
 
-// One more rep, or one more second of a timed exercise
+function startSet() {
+  run.on = true;
+  stage.clock = 0;
+  $("#count").textContent = 0;
+  $("#of").textContent = `/ ${t(run.aim.secs ? "{n} sec" : "{n} reps", { n: run.aim.goal })}`;
+  $("[data-do=next]").textContent = t("Set done");
+  navigator.vibrate?.(60);
+  tell(line("go"));
+}
+
+// One more rep, or one more second of a timed exercise. After the goal the figure keeps moving, because people may still be going.
 function count() {
   const { goal, ghost, secs } = run.aim, won = ghost > 0 && run.count === ghost;
+  if (run.count >= goal) return;
   run.count++;
   const moment = coachMoment(run.count, run.aim), left = goal - run.count;
   $("#count").textContent = run.count;
   if (won) {
-    run.beaten++;
     stage.setGhost(false);
     navigator.vibrate?.([40, 60, 40]);
   }
   if (run.count === goal) {
-    stage.playing = false;
     $("[data-do=next]").classList.add("ready");
     navigator.vibrate?.(60);
   }
@@ -555,12 +608,14 @@ function count() {
     $(".cue").innerHTML = `<strong>${says.join(" ")}</strong>`;
     $(".cue").classList.toggle("strict", !won && !!moment.strict);
   } else {
-    if (!secs || left <= 3) tell(String(secs ? left : run.count));
+    // Counting must not cut off the coach's opening line
+    if (secs ? left <= 3 : !talking()) tell(String(secs ? left : run.count));
     // A second is too short to read a line, so timed exercises keep it up
     if (!secs) $(".cue").innerHTML = run.cue;
   }
 }
-stage.onRep = () => { if (run && screen === "train" && !run.restEnd && !run.aim.secs) count(); };
+const counting = () => run?.on && screen === "train" && !$("#ask").open;
+stage.onRep = () => { if (counting() && !run.aim.secs) count(); };
 
 // The backend's plan for a routine, or null to let the app pick. Asked once a day per routine.
 const plans = new Map();
@@ -651,6 +706,9 @@ function ask(x) {
   box.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => send(b.dataset.q || box.querySelector("input").value.trim())));
   box.querySelector("form").onsubmit = (e) => { if (e.submitter?.value !== "close") { e.preventDefault(); send(box.querySelector("input").value.trim()); } };
   hush();
+  // Asking something shouldn't make the set look slow
+  const opened = Date.now();
+  box.onclose = () => { if (run?.begin) run.begin += Date.now() - opened; };
   box.showModal();
 }
 
@@ -721,7 +779,7 @@ function tick(now) {
     $("#strain b").textContent = t(AREA_NAMES[areaOf(group)]);
     $("#strain i").style.left = `${tight * 100}%`;
   }
-  if (run && screen === "train" && stage.playing) {
+  if (run && screen === "train" && !$("#ask").open) {
     if (run.restEnd) {
       const left = Math.ceil((run.restEnd - Date.now()) / 1000);
       if (left <= 0) endRest();
@@ -729,13 +787,21 @@ function tick(now) {
         $("#count").textContent = left;
         if (left <= 10 && !run.warned) { run.warned = true; tell(line("ready")); }
       }
-    } else if (run.aim.secs && (run.time += dt) >= run.count + 1) count();
+    } else if (run.on) {
+      if (run.aim.secs && (run.time += dt) >= run.count + 1) count();
+    } else if (run.begin && $("#of")) {
+      const left = Math.ceil((run.begin - Date.now()) / 1000);
+      if (left > 0) $("#count").textContent = left;
+      else startSet();
+    }
   }
   requestAnimationFrame(tick);
 }
 
 await setLanguage(state.language);
 window.onhashchange = render;
+// The phone drops the "keep the screen on" request whenever the app is hidden
+document.onvisibilitychange = () => { if (!document.hidden) stayAwake(screen === "train"); };
 render();
 // Screens without the figure don't need a second look, and drawing a form again would undo what people typed
 if (await loadBody(me().body) && !$("#stage").hidden) render();
