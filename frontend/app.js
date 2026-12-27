@@ -97,7 +97,7 @@ const QUESTIONS = [
   {
     key: "body", ask: "Which body should we show?", options: [["male", "Male"], ["female", "Female"]],
     note: () => t("This only changes the figure you see."),
-    show: async (v) => { figure(null, WHOLE); if (await loadBody(v)) sketch(); },
+    show: (v) => { figure(null, WHOLE); swapBody(v); },
   },
   {
     key: "level", ask: "How long have you been training?", options: LEVELS.map((l, i) => [i, l]),
@@ -449,13 +449,16 @@ const SCREENS = {
       figure: false, top: heading(t("Profile")),
       panel: html`<div class="level"><b>${t("Level {n}", { n: progress(state.plates).level })}</b><span class="bar" role="img" aria-label="${t("{n} of {of} plates to the next level", { n: progress(state.plates).loaded, of: PLATES_PER_BAR })}" style="--was:${progress(state.plates).loaded / PLATES_PER_BAR};--now:0"></span></div>
         ${book.length ? `<details><summary>${t("Your book")}</summary><ul class="list">${book.map(({ page, n, when }) => `<li>${link(`page/${n}`, `<b>${esc(page.name)}</b><small>${when.day} ${when.month} ${when.year}</small><i class="fig">${t("Page {n}", { n })}</i>`)}</li>`).join("")}</ul></details>` : ""}<form data-submit="save">${QUESTIONS.map((q) => `<fieldset><legend>${t(q.ask)}</legend>${choices(q, p[q.key])}${q.key === "place" ? kitPicks(p) : ""}</fieldset>`).join("")}<button class="main">${t("Save")}</button></form>`,
-      change: (e) => { if (e.target.name === "place") $("#kit").hidden = e.target.value !== "home"; },
+      change: ({ target }) => {
+        if (target.name === "place") $("#kit").hidden = target.value !== "home";
+        if (target.name === "body") stage.get(target.value).catch(() => {});
+      },
       do: {
-        save: async (f) => {
+        save: (f) => {
           state.profile = { ...Object.fromEntries(QUESTIONS.map((q) => [q.key, valueOf(q, f.get(q.key))])), own: f.getAll("own") };
           save();
           go(arg === "kit" ? "start" : "");
-          await loadBody(me().body);
+          if (stage.sex !== me().body) swapBody(me().body);
         },
       },
     };
@@ -620,6 +623,14 @@ async function lightUp(steps, every = 650) {
 
 // The figure draws itself, line by line along its muscles
 const sketch = () => { if (!still.matches) ink.born.value = 0; };
+// The old body goes at once, so a tap always does something, even while the new one is still on its way. Then the new one draws itself.
+async function swapBody(sex) {
+  ink.born.value = -99;
+  // The word falls again once the new one can catch it
+  stage.carry.gone = true;
+  stage.carry.word.visible = false;
+  if (await loadBody(sex) && stage.sex === sex) ink.born.value = still.matches ? 1 : 0;
+}
 
 const paceFor = (x) => state.pace?.[x.id] ?? (x.secs ?? 3.6) * 1.25;
 const paceText = (x) => t("{n} sec a rep", { n: Math.round(paceFor(x) * 10) / 10 });
@@ -985,4 +996,6 @@ document.onvisibilitychange = () => { if (!document.hidden) stayAwake(screen ===
 render();
 // Screens without the figure don't need a second look, and drawing a form again would undo what people typed
 if (await loadBody(me().body) && !$("#stage").hidden) { sketch(); render(); }
+// The first question is which body to show, so the other one comes along too
+if (!state.profile) stage.get("female").catch(() => {});
 requestAnimationFrame(tick);

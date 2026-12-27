@@ -20,7 +20,7 @@ CELL = 0.0030
 FACES = 100000
 GROOVE = 0.0030
 # Muscles that are one sheet get shallower grooves between their own parts
-SHEET = {"chest": .35, "lats": .45, "shoulders": .6}
+SHEET = {"chest": .35 if SEX == "male" else .1, "lats": .45, "shoulders": .6}
 BLEND = 0.018
 FLIP = np.array([-1.0, 1.0, 1.0])
 # Muscles between the trunk and the arm: how much the trunk end follows the shoulder blade, where along the muscle
@@ -59,6 +59,8 @@ class Part:
         seg = np.linalg.norm(np.diff(self.p, axis=0), axis=1)
         self.s = np.concatenate([[0], np.cumsum(seg)])
         self.round = self.r.max(axis=0).mean()
+        if group == "hair":
+            self.round = .158 / np.pi  # the app's format has room for .16, and this puts a dark gap between two strands at the back
 
     def eval(self, x, full=False):
         """Signed distance (approximate) from points x to the muscle, and its fibre coordinates."""
@@ -82,6 +84,8 @@ class Part:
             return f
         along = (self.s[idx] * (1 - frac) + self.s[idx + 1] * frac) / self.s[-1]
         around = np.arctan2(w / r[:, 0], n / r[:, 1]) * self.round
+        if self.group == "hair":
+            around = np.abs(around)  # the same on both sides, or a seam would run down the back of the head
         return f, around, along
 
 

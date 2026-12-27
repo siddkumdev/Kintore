@@ -34,6 +34,7 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 - **The water is the coach.** Black water with engraved waves fills the bottom of every page. The coach's voice pushes it up: soft hills when he is friendly, sharp and orange in the last three reps. Everything people read or tap is in the water, light on black. `layout()` in `frontend/app.js` decides how high it stands.
 - **No cuts.** There is one body on one page. The camera flies to its next place, the poses melt into each other, and the water rises over him on pages without a body.
 - **He draws himself.** When the app opens, ink runs along his muscles until he is complete, in about two seconds.
+- **Two bodies people can tell apart.** The female one has her own proportions and tied-up hair, because until Dec 27 both looked like the same man. When someone picks the other body, the old one goes at once and the new one draws itself.
 - **A page to keep.** Every finished workout is a numbered page of the user's own anatomy book, listed in Profile. Share turns it into a picture of 1080 by 1920.
 - **No new sounds or vibration.** They were offered on Dec 27 and not picked.
 - **Two voices:** heavy slanted capitals (Barlow Condensed) for names and things to tap, a plain font (Instrument Sans) for everything that explains. Indian languages use Anek for both. Buttons are words. No icons, cards or rounded corners.
@@ -85,7 +86,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 | File | Job |
 |---|---|
-| `design/figure/anatomy.py` | Where each muscle starts and ends |
+| `design/figure/anatomy.py` | Where each muscle starts and ends, and how the female body differs at each height |
 | `design/figure/build.py` | Blender script that sculpts, rigs and exports `frontend/models/` |
 | `frontend/rig.js` | Turns a pose into bone positions and measures each muscle's length |
 | `frontend/exercises.js` | All exercises: muscles, tips, key poses and equipment |
@@ -105,6 +106,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 - **To add an exercise,** copy a similar line in `exercises.js`. Set `gear` and, for anything extra such as a bench, `with`, because that decides who sees it. Then check it: run `python -m http.server 5180` in the project folder and open `http://127.0.0.1:5180/design/sheet.html?ids=back-squat&t=0,0.25,0.48`.
 - **Shoulder muscles** (chest, lats, shoulders) hang on guides strung between the trunk and the arm, so they pull tight when the arm goes up. The shoulder muscle itself wraps the joint, and its far half moves with the arm. Settings are in `SHOULDER` and `WRAP` in `build.py`.
+- **Hair** is a group of its own, `hair`. It isn't a muscle: `stage.js` draws it as black ink with light strands.
 - **To rebuild the figure,** run `blender --background --python design/figure/build.py -- male frontend/models`, then the same with `female`. It takes about a minute. `rig.test.js` checks the result. The surface shape comes from the sculpt. `stage.js` draws ink lines along the fibres and fills the creases with black, using values the script stores for each point.
 - **After changing text the user sees,** run `python design/translate.py`. It only sends new lines to Sarvam.
 

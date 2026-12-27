@@ -12,14 +12,14 @@ const beside = (x) => arm(x, 1.735, 0, [1, -0.8, 0.15], { thumb: [0, 0, -1], cur
 const HOLD = { hip: [0, 0.955, 0], leg: LEG, arm: LOW, bar: [0, 1.615, -0.03], pitch: 0, side: 0, roll: 0, twist: 0, spine: 0, head: 4, tip: 0, wide: 1 };
 const UP = { ...HOLD, arm: HIGH, bar: [0, 1.99, -0.03], head: -4 };
 // Just above his head, so nothing of the word is hidden
-const OVER = { ...HOLD, arm: arm(0.37, 1.81, -0.03, [1, -0.35, 0]), bar: [0, 1.795, -0.03] };
+const OVER = { ...HOLD, arm: arm(0.37, 1.83, -0.03, [1, -0.35, 0]), bar: [0, 1.815, -0.03] };
 // His legs under a weight that lands on him, on top of whatever else he does
 const GIVE = { hip: [0, 0.56, -0.19], pitch: 33, head: -12 };
 
 // How he carries it
 export const WEAK = 0, BOTH = 1, EASY = 2, TROPHY = 3;
 export const WAYS = [
-  { ...OVER, hip: [0.015, 0.83, -0.075], pitch: 15, head: 14, tip: -3, side: -2, arm: arm(0.37, 1.75, -0.03, [1, -0.45, 0]), bar: [0, 1.735, -0.03] },
+  { ...OVER, hip: [0.015, 0.83, -0.075], pitch: 15, head: 14, tip: -3, side: -2, arm: arm(0.37, 1.77, -0.03, [1, -0.45, 0]), bar: [0, 1.755, -0.03] },
   OVER,
   { ...HOLD, arm: { frame: "h", g: [0.185, 1.045, 0.035], pole: [1, 0.1, -0.5], fd: [-0.5, -0.45, 0.75], thumb: [0, 0.6, -0.8] }, bar: [-0.02, 1.985, -0.03], R: { arm: ONE } },
   UP,
@@ -33,7 +33,7 @@ export const LIFTS = {
   // One hand holds the word up while the other shows off
   biceps: [{ ...WAYS[EASY], arm: OPEN, tip: 5 }, { ...WAYS[EASY], arm: FLEXED, tip: -3, side: -3 }],
   triceps: [{ ...UP, arm: arm(0.26, 1.78, -0.21, [0.45, 1, 0.75]), bar: [0, 1.78, -0.21] }, { ...UP, arm: arm(0.26, 1.985, -0.05, [0.45, 1, 0.75]), bar: [0, 1.985, -0.05] }],
-  forearms: [{ ...OVER, arm: { ...OVER.arm, wrist: -28 }, bar: [0, 1.765, -0.03] }, { ...OVER, arm: { ...OVER.arm, wrist: 26 }, bar: [0, 1.845, -0.03] }],
+  forearms: [{ ...OVER, arm: { ...OVER.arm, wrist: -28 }, bar: [0, 1.785, -0.03] }, { ...OVER, arm: { ...OVER.arm, wrist: 26 }, bar: [0, 1.865, -0.03] }],
   core: [{ ...OVER, side: -11, tip: -5, hip: [0.05, 0.95, 0] }, { ...OVER, side: 11, tip: 5, hip: [-0.05, 0.95, 0] }],
   back: [UP, { ...HOLD, arm: arm(0.45, 1.56, -0.06, [0.5, -1, -0.5]), bar: [0, 1.56, -0.03], spine: -5 }],
   quads: [OVER, { ...OVER, ...GIVE }],

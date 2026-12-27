@@ -73,14 +73,14 @@ flat in vec2 vDrawn;
 flat in float vPart;
 void main() {
   if (vHigh > reveal) discard;
-  bool muscle = vState.w >= 0.;
+  bool muscle = vState.w >= 0., hair = vState.w < -1.5;
   vec3 n = normalize(vNormal);
   float size = px * -vView.z, along = clamp(vFibre.y, 0., 1.), tight = vState.y;
   float tendon = muscle ? smoothstep(.16, .02, along) + smoothstep(.84, .98, along) : 0.;
   // The colour fades out at the edge of a muscle group, so the edge looks smooth
   float lit = muscle ? max(vState.x, vState.w) * smoothstep(0., .9, vInner.y) : 0.;
   // Lines run along the fibres. Bone and skin get rings around them instead.
-  vec2 at = muscle ? vec2(vFibre.x * .16, along * vDrawn.y) : vec2(vRest.y, vRest.x + vRest.z);
+  vec2 at = muscle || hair ? vec2(vFibre.x * .16, along * vDrawn.y) : vec2(vRest.y, vRest.x + vRest.z);
   // Bundles of fibres about 12 mm wide
   float bundle = muscle ? sin(at.x * 520. + sin(at.y * 14. + vPart * 1.7) * .8 + vPart) : 0.;
   float light = .5 + .5 * dot(n, normalize(vec3(-.55, .55, .62)));
@@ -96,9 +96,11 @@ void main() {
   float cross2 = engrave(at.x * .62 + at.y * .78, at.x, size, 7., smoothstep(mix(.85, .5, done), 1.05, dark) * .85);
   float solid = smoothstep(.42, .62, cave) * mix(.55, 1., done);
   float cover = 1. - (1. - main1) * (1. - cross2) * (1. - solid);
+  // Hair is ink with light on its strands, and they start at different places. Where the two sides meet at the back it stays dark.
+  if (hair) cover = at.x > .152 ? 1. : vInner.y < .8 * hash(vec2(lineAt(at.x, size, 5.), 2.)) ? 0. : 1. - engrave(at.x, at.y, size, 5., .12 + .5 * light * light);
   vec3 fill = mix(mix(cPaper, vec3(1.), .7), mix(cNeon, cPeak, smoothstep(.15, .95, tight)), lit);
   if (born < 1.) {
-    vec2 there = grown(muscle, along, at, size, vPart, vRest.y);
+    vec2 there = grown(muscle || hair, along, at, size, vPart, vRest.y);
     cover *= there.x;
     if (there.y < .5) { color = under() ? shown(mix(cInk, cPaper, cover), 1.) : shown(mix(cPaper, cInk, cover), 1.); return; }
   }
@@ -196,9 +198,9 @@ export class Stage {
     this.fade = 0;
   }
 
-  async load(sex) {
-    this.sex = sex;
-    if (!this.models[sex]) {
+  // Downloads a body, once. Call it early and the body is there when someone picks it.
+  get(sex) {
+    return (this.models[sex] ??= (async () => {
       const [info, buf] = await Promise.all([
         fetch(`models/${sex}.json`).then((r) => r.json()), fetch(`models/${sex}.bin`).then((r) => r.arrayBuffer())]);
       const n = info.verts, d = new DataView(buf), g = new THREE.BufferGeometry();
@@ -221,11 +223,15 @@ export class Stage {
       g.setAttribute("joint", new THREE.BufferAttribute(jo, 4));
       g.setAttribute("weight", new THREE.BufferAttribute(we, 4, true));
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, n * 24, info.tris * 3), 1));
-      this.models[sex] = { info, g, rig: new Rig(info) };
-    }
+      return { info, g, rig: new Rig(info) };
+    })().catch((e) => { delete this.models[sex]; throw e; }));
+  }
+
+  async load(sex) {
+    this.sex = sex;
+    const { info, g, rig } = await this.get(sex);
     // Someone may have picked the other body while this one was loading
     if (this.sex !== sex) return;
-    const { info, g, rig } = this.models[sex];
     this.info = info;
     this.rig = rig;
     // Two rows: what each muscle is doing, then how much of it is drawn and how long it is
@@ -379,15 +385,15 @@ export class Stage {
     const len = r.solve(p).measure(), old = this.moveOver(dt);
     if (carry.word.visible) carry.hang(p, old);
     for (let i = 0; i < n; i++) {
-      const part = this.info.parts[i], o = i * 4, muscle = part.group !== "body";
+      const part = this.info.parts[i], o = i * 4, bare = { body: -1, hair: -2 }[part.group], muscle = !bare;
       const span = ex ? this.max[i] - this.min[i] : 0;
       // Muscles that hold still (a plank) glow steadily instead
       const tight = ex ? (span > 0.025 ? (this.max[i] - len[i]) / span : 0.6 + 0.15 * Math.sin(this.uniforms.time.value * 3)) : lifting ? carry.tight(i, len[i]) : 0;
       this.state[o] = ex ? this.work[i] : 0;
       this.state[o + 1] = tight;
       this.state[o + 2] = muscle ? THREE.MathUtils.clamp((1 / Math.sqrt(Math.max(len[i], 0.4)) - 1) * 0.030, -0.006, 0.011) : 0;
-      const goal = muscle ? (this.beat.includes(part.group) ? pulse : this.picked.get(part.group) ?? 0) : -1;
-      this.state[o + 3] = muscle ? Math.max(0, this.state[o + 3]) + (goal - Math.max(0, this.state[o + 3])) * Math.min(1, dt * 14) : -1;
+      const goal = muscle ? (this.beat.includes(part.group) ? pulse : this.picked.get(part.group) ?? 0) : bare;
+      this.state[o + 3] = muscle ? Math.max(0, this.state[o + 3]) + (goal - Math.max(0, this.state[o + 3])) * Math.min(1, dt * 14) : bare;
       const row = (n + i) * 4, left = (this.drawn[part.group] ?? 1) - this.state[row];
       this.state[row] += left * Math.min(1, dt * 3 / this.flow);
     }

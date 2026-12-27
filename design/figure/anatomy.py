@@ -11,7 +11,8 @@ V = np.array
 
 def skeleton(sex):
     f = sex == "female"
-    sh, hp = (0.158, 0.102) if f else (0.187, 0.095)
+    # Shoulder, hip, knee and foot: how far out each joint is. Her thighs run in towards the knees.
+    sh, hp, kn, ft = (0.140, 0.118, 0.096, 0.100) if f else (0.187, 0.095, 0.103, 0.108)
     shoulder = V([sh, 1.435, -0.015])
     down = V([0.643, -0.766, 0.0])
     elbow = shoulder + down * 0.285 + V([0, 0, -0.004])
@@ -25,9 +26,9 @@ def skeleton(sex):
         "fingers2": knuckle + down * 0.040, "fingersTip": knuckle + down * 0.082,
         "thumb": wrist + down * 0.022 + V([0.020, 0.016, 0.014]),
         "thumbTip": wrist + down * 0.072 + V([0.036, 0.030, 0.030]),
-        "thigh": V([hp, 0.930, 0.0]), "shin": V([hp + 0.008, 0.500, 0.006]),
-        "foot": V([hp + 0.013, 0.085, -0.025]), "toes": V([hp + 0.026, 0.024, 0.105]),
-        "toesTip": V([hp + 0.032, 0.018, 0.175]),
+        "thigh": V([hp, 0.930, 0.0]), "shin": V([kn, 0.500, 0.006]),
+        "foot": V([ft, 0.085, -0.025]), "toes": V([ft + 0.013, 0.024, 0.105]),
+        "toesTip": V([ft + 0.019, 0.018, 0.175]),
     }
     return j
 
@@ -55,21 +56,32 @@ def muscles(sex):
     d = (E - S) / np.linalg.norm(E - S)
     fd = (W - E) / np.linalg.norm(W - E)
     lat = V([0.766, 0.643, 0.0])
-    arm_r, leg_r = (0.80, 0.98) if f else (1.0, 1.0)
+    arm_r, hand_r = (0.72, 0.86) if f else (1.0, 1.0)
 
-    # Torso x scale by height, and leg offset, so one set of numbers fits both bodies
-    def tx(y):
-        if not f:
-            return 1.0
-        return float(np.interp(y, [0.90, 0.99, 1.10, 1.25, 1.36, 1.47], [1.05, 1.05, 0.86, 0.87, 0.87, 0.86]))
+    # One set of numbers fits both bodies. These say how hers differs at each height.
+    def her(y, heights, values, his=1.0):
+        return float(np.interp(y, heights, values)) if f else his
+
+    def tx(y):  # how wide the trunk is: a slim waist between the ribs and wide hips
+        return her(y, [0.90, 0.98, 1.04, 1.12, 1.20, 1.30, 1.42, 1.50], [1.16, 1.18, 1.02, 0.77, 0.80, 0.84, 0.82, 0.80])
 
     def T(*pts):
         return [(x * tx(y), y, z * (0.95 if f else 1), w * (0.9 if f else 1), t * (0.85 if f else 1)) for x, y, z, w, t in pts]
 
-    dx = J["thigh"][0] - 0.095
+    def C(*pts):  # the core: its width follows the trunk, its depth stays right behind the muscles
+        return [(x * tx(y), y, z * (0.95 if f else 1), w * tx(y), t * (0.95 if f else 1)) for x, y, z, w, t in pts]
 
-    def L(*pts):
-        return [(x + dx * min(1, x / 0.095), y, z, w * leg_r, t * leg_r) for x, y, z, w, t in pts]
+    hip, knee, foot = J["thigh"][0] - 0.095, J["shin"][0] - 0.103, J["foot"][0] - 0.108
+
+    def L(*pts):  # legs: thickest at the hips, slim from the knees down, around the line of the bones
+        out = []
+        for x, y, z, w, t in pts:
+            r = her(y, [0.10, 0.40, 0.55, 0.70, 0.80, 0.90, 0.99], [0.86, 0.86, 0.84, 0.88, 0.97, 1.08, 1.05])
+            move = np.interp(y, [0.085, 0.50, 0.93], [foot, knee, hip])
+            near = 1 - her(y, [0.70, 0.85], [1 - r, 0], 0)  # up at the hips the legs stay where they meet
+            mx, mz = np.interp(y, [0.085, 0.50, 0.93], [0.108, 0.103, 0.095]), np.interp(y, [0.085, 0.16, 0.26, 0.36, 0.48], [-.026, -.020, -.012, -.004, 0])
+            out.append((mx + move + (x + move * min(1, x / 0.095) - mx - move) * near, y, mz + (z - mz) * near, w * r, t * r))
+        return out
 
     def A(*pts):  # upper arm: distance down the arm, sideways, forward
         return [tuple(S + d * s + lat * l * arm_r + V([0, 0, z * arm_r])) + (w * arm_r, t * arm_r) for s, l, z, w, t in pts]
@@ -77,10 +89,12 @@ def muscles(sex):
     def F(*pts):  # forearm
         return [tuple(E + fd * s + lat * l * arm_r + V([0, 0, z * arm_r])) + (w * arm_r, t * arm_r) for s, l, z, w, t in pts]
 
-    sx = S[0] - 0.187
-
-    def H(*pts):  # shoulder region follows the shoulder joint
-        return [(x + sx, y, z, w * arm_r, t * arm_r) for x, y, z, w, t in pts]
+    def H(*pts):  # shoulder region: up to the joint it is as wide as the shoulders, past it every point keeps its place on the arm
+        out = []
+        for x, y, z, w, t in pts:
+            arm = max(S[1] - y, 0) * d[0] / -d[1]  # how far out the arm is at this height
+            out.append((x * S[0] / 0.187 if x < 0.187 else S[0] + arm + (x - 0.187 - arm) * arm_r, y, z * (0.9 if f else 1), w * arm_r, t * arm_r))
+        return out
 
     def fan(torso, shoulder):
         return T(*torso) + H(*shoulder)
@@ -97,14 +111,17 @@ def muscles(sex):
     fill = {"quads": 1.16, "hamstrings": 1.24, "adductors": 1.2, "glutes": 1.16 if f else 1.1, "lats": 1.22, "traps": 1.15, "upper back": 1.25,
             "lower back": 1.2, "biceps": 1.12, "triceps": 1.14, "forearms": 1.2, "obliques": 1.25, "abs": 1.06, "chest": 1.12, "shoulders": 1.1}
 
+    flat = {"obliques": .70, "traps": 1.15} if f else {}
+
     def add(name, group, pts, out, bones, kind="muscle"):
-        pts = [tuple(p[:3]) + (p[3] * fill.get(group, 1), p[4]) for p in pts]
+        pts = [tuple(p[:3]) + (p[3] * fill.get(group, 1), p[4] * flat.get(group, 1)) for p in pts]
         m.append((name, group, kind, pts, out, bones))
 
     # Chest and shoulders
     add("pec_upper", "chest", fan([(.016, 1.432, .072, .022, .014), (.085, 1.418, .096, .034, .024)], [(.165, 1.392, .078, .030, .026), (.228, 1.345, .024, .012, .012)]), FR, SH)
-    add("pec_mid", "chest", fan([(.012, 1.368, .092, .034, .015), (.080, 1.358, .115, .038, .028)], [(.160, 1.356, .086, .030, .028), (.226, 1.336, .022, .012, .012)]), FR, SH)
-    add("pec_lower", "chest", fan([(.016, 1.300, .098, .030, .013), (.080, 1.294, .116, .036, .027 if not f else .036)], [(.152, 1.318, .088, .030, .026), (.224, 1.327, .020, .012, .012)]), FR, SH)
+    add("pec_mid", "chest", fan([(.012, 1.368, .092, .034, .015), (.080, 1.352, .104, .040, .040) if f else (.080, 1.358, .115, .038, .028)], [(.160, 1.356, .086, .030, .028), (.226, 1.336, .022, .012, .012)]), FR, SH)
+    low = [(.024, 1.314, .092, .030, .018), (.090, 1.300, .110, .052, .058)] if f else [(.016, 1.300, .098, .030, .013), (.080, 1.294, .116, .036, .027)]
+    add("pec_lower", "chest", fan(low, [(.152, 1.318, .088, .030, .026), (.224, 1.327, .020, .012, .012)]), FR, SH)
     add("delt_front", "shoulders", H((.118, 1.470, .030, .016, .011), (.192, 1.450, .056, .030, .024), (.250, 1.393, .046, .027, .022), (.293, 1.330, .010, .010, .010)), (.45, .3, 1), ["clavicle", "upperArm"])
     add("delt_side", "shoulders", H((.186, 1.476, .000, .026, .012), (.238, 1.460, .001, .036, .025), (.282, 1.402, -.002, .034, .024), (.303, 1.328, -.004, .011, .010)), (.766, .643, 0), ["clavicle", "upperArm"])
     add("delt_rear", "shoulders", H((.110, 1.462, -.066, .016, .011), (.192, 1.452, -.070, .030, .023), (.250, 1.394, -.058, .028, .022), (.294, 1.330, -.022, .010, .010)), (.4, .3, -1), ["clavicle", "upperArm"])
@@ -176,8 +193,8 @@ def muscles(sex):
     b("core_arm", A((.000, .000, .000, .034, .034), (.150, .002, -.002, .028, .030), (.285, .000, -.002, .031, .026)), (0, 0, 1), UA)
     b("core_forearm", F((.000, .000, .000, .030, .025), (.110, .000, .000, .022, .018), (.252, .000, .002, .024, .016)), (0, 0, 1), FA)
     K = J["fingers"]
-    hx = V([0.766, 0.643, 0]) * arm_r
-    pt = lambda p, w, t: tuple(p) + (w * arm_r, t * arm_r)
+    hx = V([0.766, 0.643, 0]) * hand_r
+    pt = lambda p, w, t: tuple(p) + (w * hand_r, t * hand_r)
     b("palm", [pt(W, .023, .016), pt(W + fd * .045 + V([0, 0, .001]), .036, .016), pt(W + fd * .088, .038, .012)], (0, 0, 1), ["foreTwist", "hand", "fingers"])
     for i, (off, ln) in enumerate([(.0285, .072), (.0098, .080), (-.0090, .075), (-.0275, .061)]):
         b(f"finger_{i}", [pt(K + hx * off, .0088, .0095), pt(K + hx * off * 1.03 + d * ln * .5, .0080, .0085), pt(K + hx * off * 1.03 + d * ln, .0066, .0068)], (0, 0, 1), ["hand", "fingers", "fingers2"])
@@ -189,12 +206,17 @@ def muscles(sex):
     for i, (x, z, r) in enumerate([(.098, .176, .0125), (.117, .174, .0088), (.132, .168, .0082), (.146, .160, .0078), (.158, .150, .0076)]):
         b(f"toe_{i}", L((x, .021, .118, r, r), (x, .019, (z + .118) / 2, r, r), (x, r + .003, z - r, r * 1.05, r)), (0, 1, 0), ["foot", "toes"])
     c = lambda name, pts, out, bones: add(name, "body", pts, out, bones, "centre")
-    c("ribcage", T((0, 1.440, -.018, .100, .060), (0, 1.380, -.006, .140, .088), (0, 1.280, .002, .146, .097), (0, 1.200, .004, .132, .092)), (0, 0, 1), TR)
-    c("belly", T((0, 1.220, .004, .128, .090), (0, 1.110, .006, .118, .084), (0, 1.030, .002, .124, .080)), (0, 0, 1), TR)
-    c("pelvis", T((0, 1.040, -.004, .118, .076), (0, .985, -.006, .128, .080), (0, .935, -.004, .086, .066), (0, .895, -.004, .036, .044)), (0, 0, 1), ["hips", "thigh"])
-    n = .88 if f else 1
+    c("ribcage", C((0, 1.440, -.018, .100, .060), (0, 1.380, -.006, .140, .088), (0, 1.280, .002, .146, .097), (0, 1.200, .004, .132, .092)), (0, 0, 1), TR)
+    c("belly", C((0, 1.220, .004, .128, .090), (0, 1.110, .006, .118, .084), (0, 1.030, .002, .124, .080)), (0, 0, 1), TR)
+    c("pelvis", C((0, 1.040, -.004, .118, .076), (0, .985, -.006, .128, .080), (0, .935, -.004, .086, .066), (0, .895, -.004, .036, .044)), (0, 0, 1), ["hips", "thigh"])
+    n = .80 if f else 1
     c("neck", [(0, 1.440, -.022, .054 * n, .050 * n), (0, 1.530, -.018, .049 * n, .050 * n), (0, 1.630, -.006, .050 * n, .054 * n)], (0, 0, 1), ["chest", "neck", "head"])
-    h = .95 if f else 1
+    h = .92 if f else 1
     c("skull", [(0, 1.640, -.016, .060 * h, .074 * h), (0, 1.690, -.012, .075 * h, .094 * h), (0, 1.730, -.012, .072 * h, .090 * h)], (0, 0, 1), ["head"])
     c("jaw", [(0, 1.690, .024, .064 * h, .062 * h), (0, 1.640, .028, .057 * h, .058 * h), (0, 1.604, .036, .044 * h, .042 * h)], (0, 0, 1), ["head"])
+    if f:  # Hair combed back into a bun. The bun is a ring, so its strands wind around it.
+        up, back = V([0, .88, -.475]), V([0, -.475, -.88])
+        add("hair", "hair", [(0, 1.678, .002, .070, .071), (0, 1.718, -.014, .080, .089), (0, 1.748, -.030, .071, .081)], (0, 0, 1), ["head"], "centre")
+        ring = [V([0, 1.821, -.069]) + .020 * (np.cos(a) * back + np.sin(a) * V([1, 0, 0])) for a in np.linspace(0, 2 * np.pi, 13)]
+        add("bun", "hair", [tuple(q) + (.022, .022) for q in ring], up, ["head"], "centre")
     return m

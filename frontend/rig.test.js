@@ -90,3 +90,14 @@ for (const sex of ["male", "female"]) test(`the ${sex} figure lifts the word wit
     assert.ok(near < 0.16, `pose ${i}: his nearest hand is ${(near * 100).toFixed(0)} cm from the word`);
   }
 });
+
+test("people can tell the two figures apart", () => {
+  const [him, her] = ["male", "female"].map((sex) => {
+    const { info, rest, part } = figure(sex), arms = ["shoulders", "biceps", "triceps", "forearms"];
+    const wide = (low, high) => rest.reduce((w, x, i) => (i % 3 === 0 && rest[i + 1] > low && rest[i + 1] < high && Math.abs(x) < 0.25 && !arms.includes(info.parts[part[i / 3]].group) ? Math.max(w, Math.abs(x)) : w), 0);
+    return { waist: wide(1.09, 1.13) / wide(0.86, 0.94), shoulders: info.joints.upperArm_l[0] / wide(0.86, 0.94), hair: info.parts.some((p) => p.group === "hair") };
+  });
+  assert.ok(her.waist < him.waist * 0.85, `waist to hips: ${her.waist.toFixed(2)} and ${him.waist.toFixed(2)}`);
+  assert.ok(her.shoulders < him.shoulders * 0.75, `shoulders to hips: ${her.shoulders.toFixed(2)} and ${him.shoulders.toFixed(2)}`);
+  assert.ok(her.hair && !him.hair);
+});

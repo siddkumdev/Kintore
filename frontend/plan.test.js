@@ -62,7 +62,7 @@ test("every exercise names muscles that exist on both figures", () => {
   for (const sex of ["male", "female"]) {
     const parts = JSON.parse(readFileSync(new URL(`models/${sex}.json`, import.meta.url))).parts;
     const known = new Set(parts.flatMap((p) => [p.name, p.group]));
-    for (const p of parts) if (p.group !== "body") assert.ok(areaOf(p.group), p.group);
+    for (const p of parts) if (!["body", "hair"].includes(p.group)) assert.ok(areaOf(p.group), p.group);
     for (const x of LIST) {
       assert.ok(areaOf(x.group), x.id);
       for (const m of Object.keys(x.works)) {
