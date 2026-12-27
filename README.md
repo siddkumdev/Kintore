@@ -4,6 +4,10 @@ An AI gym coach for beginners and regulars who want to try new exercises or trai
 
 <img src="docs/main-screen.png" alt="Four screens: an ink drawing of a body holds up the words Chest Day on the home screen, squats with the word Quads in dark mode, does a bench press while the coach's voice makes orange waves, and holds up Leg Day at the end of a workout, next to a progress bar for each muscle" width="900">
 
+**Try it:** https://siddkumdev.github.io/Kintore/
+
+Made for phones. That link is the app without its server, so the coach speaks with your phone's own voice, and asking questions and scanning photos are off. For everything, run it yourself:
+
 ## Run it
 
 You need Python 3.10 or newer and a [Sarvam](https://docs.sarvam.ai) API key.

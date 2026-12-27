@@ -78,7 +78,8 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 - **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed request is enough. The voice tries Sarvam again after 20 seconds, but plans stay with the app until it is reloaded.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
 - **Scan a machine:** Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
-- **Missing:** the Android app and a live link.
+- **Public link:** https://siddkumdev.github.io/Kintore/ is for people to review the design. GitHub Pages serves it from `main`, so every push updates it. The root `index.html` sends visitors to `frontend/`. It has no backend: plans come from the app, the phone's own voice speaks, and asking and scanning say they can't answer. Tested at phone size on Dec 27, not on a real phone.
+- **Missing:** the Android app, and a live link with the backend for the judges.
 
 ## How the 3D figure works
 
