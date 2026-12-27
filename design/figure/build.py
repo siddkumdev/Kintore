@@ -151,7 +151,7 @@ def body_field(parts):
     """Union of all parts, pressed in wherever two different muscles meet. Also how deep in a crease each point is, from -1 (ridge) to 1."""
     nx = int(np.ceil(.70 / CELL))
     origin = np.array([-nx * CELL, -.02, -.20])
-    shape = (2 * nx + 1, int(1.86 / CELL), int(.44 / CELL))
+    shape = (2 * nx + 1, int(1.90 / CELL), int(.44 / CELL))
     d1 = np.full(shape, .05, np.float32)
     d2 = np.full(shape, .05, np.float32)
     # Which muscle group the nearest two parts belong to. Right and left count as different.
