@@ -5,22 +5,34 @@ import * as THREE from "three";
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); };
 // Shared by every material, so one change reaches them all. px: metres a pixel covers, one metre from the camera. texel: a pixel in clip space.
 // rise: how much of the equipment is there yet, in metres from the floor.
-// sea: height of the water in dots, dots per CSS pixel, where the picture starts on the page and how far down the surface is. roll: how long the waves have moved
+// born: how much of the figure is drawn when it draws itself, 0 to 1. night: everything is under water, or it's dark mode.
+// sea: height of the water in dots, dots per CSS pixel, how high the waves are (1 is calm) and how far down the page the surface is. roll: how long the waves have moved
+// voice: how high the coach's voice pushes the surface up in eight places, in CSS pixels, and wide: how wide the page is.
+// ends: where the picture has faded out below and how many dots that takes, then the same above
 export const ink = {
   cPaper: { value: rgb("#f1f5ee") }, cInk: { value: rgb("#0b0d0b") }, cNeon: { value: rgb("#b4ff2b") }, cPeak: { value: rgb("#ff6a2b") },
-  time: { value: 0 }, rise: { value: 99 }, px: { value: 0.001 }, texel: { value: new THREE.Vector2() }, sea: { value: new THREE.Vector4(-1e6, 2, 0, 0) }, roll: { value: 0 },
+  time: { value: 0 }, rise: { value: 99 }, px: { value: 0.001 }, texel: { value: new THREE.Vector2() }, born: { value: 1 }, night: { value: false },
+  sea: { value: new THREE.Vector4(-1e6, 2, 1, 0) }, roll: { value: 0 }, voice: { value: new Float32Array(8) }, wide: { value: 390 }, ends: { value: new THREE.Vector4(-1e6, 1, 1e6, 1) },
 };
 
 export const GLSL = /* glsl */ `
 precision highp float;
 uniform vec3 cPaper, cInk, cNeon, cPeak;
-uniform vec4 sea;
-uniform float time, px, roll;
+uniform vec4 sea, ends;
+uniform float time, px, roll, wide, born, voice[8];
+uniform bool night;
 out vec4 color;
 // The same waves as in sea.js
 bool under() {
-  float x = gl_FragCoord.x / sea.y + sea.z;
-  return gl_FragCoord.y < sea.x - sea.y * (12. * sin(x * .013 + roll * .55 + sea.w * .006) + 6. * sin(x * .029 - roll * .4 + sea.w * .017) + 2.5 * sin(x * .071 + roll * .9));
+  if (night) return true;
+  float x = gl_FragCoord.x / sea.y, up = 0.;
+  for (int i = 0; i < 8; i++) { float d = (x / wide - (float(i) + .5) / 8.) * 9.; up += voice[i] * exp(-d * d); }
+  return gl_FragCoord.y < sea.x + sea.y * up - sea.y * sea.z * (12. * sin(x * .013 + roll * .55 + sea.w * .006) + 6. * sin(x * .029 - roll * .4 + sea.w * .017) + 2.5 * sin(x * .071 + roll * .9));
+}
+// The colour as the page needs it: it fades out where the words are
+vec4 shown(vec3 c, float a) {
+  a *= smoothstep(0., 1., (gl_FragCoord.y - ends.x) / ends.y) * smoothstep(0., 1., (ends.z - gl_FragCoord.y) / ends.w);
+  return vec4(c * a, a);
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float waver(float y, float id) { float i = floor(y), f = y - i; return mix(hash(vec2(i, id)), hash(vec2(i + 1., id)), f * f * (3. - 2. * f)); }
@@ -58,7 +70,7 @@ void main() {
 #endif
 }`;
 const material = (fragmentShader, extra, uniforms) => new THREE.ShaderMaterial({ vertexShader: SOLID, fragmentShader: `${GLSL}\nuniform float rise;\nin float vHigh;\n${fragmentShader}`, uniforms: { ...ink, ...uniforms }, glslVersion: THREE.GLSL3, ...extra });
-const PLAIN = "void main() { if (vHigh > rise) discard; color = vec4(under() ? cPaper : cInk, 1.); }";
+const PLAIN = "void main() { if (vHigh > rise) discard; color = shown(under() ? cPaper : cInk, 1.); }";
 
 // What equipment is made of. shade: 0 is bare steel, 1 is black iron
 export const solid = (shade) => material(/* glsl */ `
@@ -66,13 +78,13 @@ uniform float shade;
 in vec3 vAt, vNormal, vView;
 void main() {
   if (vHigh > rise) discard;
-  bool night = under();
+  bool wet = under();
   float light = .5 + .5 * dot(normalize(vNormal), normalize(vec3(-.55, .55, .62)));
-  float dark = night ? smoothstep(.25, 1., light) * .5 * (1. - shade * .75) : pow(clamp(1. - smoothstep(.1, .95, light) + shade * .8, 0., 1.), .8) * .9;
+  float dark = wet ? smoothstep(.25, 1., light) * .5 * (1. - shade * .75) : pow(clamp(1. - smoothstep(.1, .95, light) + shade * .8, 0., 1.), .8) * .9;
   // Flat sides are often seen at a slant, so the lines are spaced by how they look instead of by distance
   float x = dot(vAt, vec3(.58, .58, .57)), size = length(vec2(dFdx(x), dFdy(x)));
   float cover = engrave(x, dot(vAt, vec3(.7, -.7, 0.)), clamp(size, .3 * px * -vView.z, 6. * px * -vView.z), 5.5, dark);
-  color = vec4(mix(night ? cInk : mix(cPaper, vec3(1.), .7), night ? cPaper : cInk, cover), 1.);
+  color = shown(mix(wet ? cInk : mix(cPaper, vec3(1.), .7), wet ? cPaper : cInk, cover), 1.);
 }`, {}, { shade: { value: shade } });
 
 // Adds the black line around a shape. Corners need one shared direction, or the line would break open there.
@@ -103,8 +115,8 @@ in vec3 vAt;
 void main() {
   vec2 ahead = normalize(vec2(viewMatrix[0][2], viewMatrix[2][2])), at = vec2(dot(vAt.xz, vec2(ahead.y, -ahead.x)), dot(vAt.xz, ahead));
   float far = length((at - vec2(.12, -.1)) / vec2(.86, .7));
-  color = vec4(under() ? cPaper : cInk, engrave(at.y, at.x, fwidth(at.y), 6., .62 * pow(max(1. - far, 0.), 1.2)));
-}`, { transparent: true, depthWrite: false }));
+  color = shown(under() ? cPaper : cInk, engrave(at.y, at.x, fwidth(at.y), 6., .62 * pow(max(1. - far, 0.), 1.2)) * smoothstep(.6, 1., born));
+}`, { transparent: true, premultipliedAlpha: true, depthWrite: false }));
   disc.renderOrder = -1;
   return disc;
 }

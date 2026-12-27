@@ -25,7 +25,7 @@ ${GLSL}
 uniform float t;
 in vec3 vTint;
 in float vK;
-void main() { color = vec4(mix(vTint, under() ? cPaper : cInk, smoothstep(.35, .85, vK)), 1. - smoothstep(.86, 1., t)); }`;
+void main() { color = shown(mix(vTint, under() ? cPaper : cInk, smoothstep(.35, .85, vK)), 1. - smoothstep(.86, 1., t)); }`;
 
 // Random points spread evenly over the equipment
 function surface(group, count) {
@@ -55,14 +55,14 @@ function surface(group, count) {
   return out;
 }
 
-// `photo` is a canvas that covers the stage exactly, or null to only build the machine up from the floor
+// `photo` is a canvas that covers the picture exactly, or null to only build the machine up from the floor
 export function morph(stage, photo, done) {
   stage.settle();
-  const { camera, canvas, renderer, scene, uniforms } = stage, start = photo ? FLY : 0;
+  const { camera, renderer, scene, uniforms } = stage, start = photo ? FLY : 0;
   let points = null, time = 0;
 
   if (photo) {
-    const w = canvas.clientWidth, h = canvas.clientHeight, cell = Math.sqrt((w * h) / 30000);
+    const { w, h } = stage.box, cell = Math.sqrt((w * h) / 30000);
     const nx = Math.ceil(w / cell), ny = Math.ceil(h / cell), n = nx * ny;
     const small = Object.assign(document.createElement("canvas"), { width: nx, height: ny }), ctx = small.getContext("2d");
     // Same crop as "object-fit: cover" on the page
@@ -86,7 +86,7 @@ export function morph(stage, photo, done) {
     g.setAttribute("tint", new THREE.BufferAttribute(tint, 3));
     g.setAttribute("delay", new THREE.BufferAttribute(delay, 1));
     points = new THREE.Points(g, new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG, glslVersion: THREE.GLSL3, transparent: true, depthWrite: false,
+      vertexShader: VERT, fragmentShader: FRAG, glslVersion: THREE.GLSL3, transparent: true, premultipliedAlpha: true, depthWrite: false,
       uniforms: { ...ink, t: { value: 0 }, cell: { value: Math.ceil(cell * renderer.getPixelRatio()) + 1 } },
     }));
     points.frustumCulled = false;

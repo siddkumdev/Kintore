@@ -33,7 +33,7 @@ export class Labels {
     const { view, goal, info } = this.stage;
     if (!this.wants.length || !info) return;
     // Turning the body changes what can be seen, so the labels wait until it stands still again
-    this.still = Math.abs(view.yaw - goal.yaw) < 0.6 && Math.abs(view.dist - goal.dist) < 0.02 ? this.still + dt : 0;
+    this.still = Math.abs(view.yaw - goal.yaw) < 0.6 && Math.abs(view.dist - goal.dist) < 0.02 && this.stage.settled ? this.still + dt : 0;
     if (this.items && Math.abs(goal.yaw - this.yaw) > 4) {
       this.items = null;
       this.box.replaceChildren();

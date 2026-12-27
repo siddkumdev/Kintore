@@ -37,13 +37,15 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20
 .mark, em, .main { position: relative; z-index: 0; color: var(--black); }
 .mark::before, em::before, .main::before { content: ""; position: absolute; z-index: -1; inset: 0; transform: skewX(-14deg); background: var(--mark); }
 /* Waves, thin lines and muscles stop just before small words, so those stay readable */
-#labels p, .ends, .today, #panel > :first-child, [data-screen=done] #panel { paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
+#labels p, .ends, .today, #panel > :first-child, [data-full] #panel { paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
 .mark, em, .main, :checked + span, [aria-pressed=true] { -webkit-text-stroke: 0; }
 
 /* The colour changes when the water gets there */
 #top { display: flex; z-index: 2; align-items: flex-start; gap: 6px; min-height: 60px; padding: 12px 20px 6px 8px; transition: color 0.15s 0.05s; }
 [data-night] #top { transition-delay: 0.3s; }
 #top:empty { display: none; }
+/* A heading only screen readers get takes no space */
+#top:has(> .sr:only-child) { position: absolute; min-height: 0; padding: 0; }
 #top h1 { flex: 1; min-width: 0; padding-top: 8px; font-size: 44px; overflow-wrap: anywhere; }
 #top small { padding: 14px 0 0 10px; }
 .back { display: grid; place-items: center; width: 44px; height: 48px; flex: none; }
@@ -51,22 +53,23 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20
 
 /* Giant letters behind the body. In a workout they are the number of reps, and on a page without a body a faint word at the bottom. */
 #back { position: absolute; z-index: -1; left: 12px; right: 12px; pointer-events: none; }
-#back :is(h1, p) { line-height: 0.78; letter-spacing: -0.02em; text-align-last: right; text-wrap: balance; }
-:not(:lang(en)) #back :is(h1, p) { line-height: 1; }
+#back p { line-height: 0.78; letter-spacing: -0.02em; text-align-last: right; text-wrap: balance; }
+:not(:lang(en)) #back p { line-height: 1; }
 #back p { margin-right: 0.06em; color: var(--line); }
 /* The browser slants these letters itself, and leaves the slant and the hooks of Telugu and Kannada out of their width */
-:not(:lang(en)) #back :is(h1, p) { margin-right: 0.12em; }
-:is(:lang(te), :lang(kn)) #back :is(h1, p) { margin-right: 0.35em; }
-[data-dark] #back h1 { color: var(--neon); }
+:not(:lang(en)) #back p { margin-right: 0.12em; }
+:is(:lang(te), :lang(kn)) #back p { margin-right: 0.35em; }
 [data-bare] #back { left: -0.05em; right: auto; bottom: 0.1em; color: #1a1f1b; font-size: 230px; line-height: 0.75; white-space: nowrap; }
 [data-screen=train] #back { right: auto; color: var(--line); font-size: 270px; line-height: 0.76; letter-spacing: -0.03em; }
 [data-screen=train] #back small { position: absolute; left: calc(100% + 16px); top: 4px; color: var(--quiet); font-size: 18px; white-space: nowrap; }
 [data-screen=train] #back i { font-size: 0.66em; vertical-align: top; }
 [data-night] #back { color: var(--neon); }
 
-#stage { position: relative; flex: 1; min-height: 0; }
+/* The picture covers the page, so the camera can fly from one place to the next. #stage is where it belongs on this page. */
+#stage { position: relative; flex: 1; min-height: 0; pointer-events: none; }
+#stage button { pointer-events: auto; }
 #view, #photo, #photo canvas, #labels { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-#view { touch-action: none; }
+#view { touch-action: none; -webkit-tap-highlight-color: transparent; }
 #labels { overflow: hidden; pointer-events: none; }
 #labels div { transition: opacity 0.2s; animation: appear 0.3s; }
 #labels svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1; }
@@ -96,7 +99,7 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20
 #panel { position: relative; z-index: 1; flex: none; max-height: 50%; padding: 12px 20px 20px; overflow: hidden auto; scrollbar-width: none; }
 /* The first words stay clear of the waves */
 [data-bare] #panel { flex: 1; max-height: none; padding-top: 52px; }
-.fresh #panel > *, .fresh #top h1, .fresh #back h1 { animation: page 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.fresh #panel > *, .fresh #top h1 { animation: page 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .fresh #panel > :nth-child(2) { animation-delay: 0.04s; }
 .fresh #panel > :nth-child(n + 3) { animation-delay: 0.08s; }
 @keyframes page { from { opacity: 0; transform: translateX(28px); } }
@@ -204,14 +207,13 @@ dialog h2 { margin-bottom: 14px; font-size: 32px; }
 [data-screen=welcome] #turn, [data-screen=ready] #turn { display: none; }
 [data-screen=welcome] #panel { max-height: 62%; }
 [data-screen=welcome] .note { margin: 6px 0 12px; }
-h2 { font-size: 34px; }
+h2 { font-size: 34px; text-wrap: balance; }
 
-/* Home and the end of a workout: the body fills the page, with the words on the right */
-:is([data-screen=home], [data-screen=done]) #stage { position: absolute; inset: 0; }
-:is([data-screen=home], [data-screen=done]) #view { left: -22%; width: 122%; }
+/* Home, the end of a workout and the pages of the book: the body fills the page, with the words on the right */
+[data-full] #stage { position: absolute; inset: 0; }
 [data-screen=home] #view { cursor: pointer; }
-:is([data-screen=home], [data-screen=done]) #panel { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; max-height: none; min-height: 0; overflow: visible; pointer-events: none; }
-:is([data-screen=home], [data-screen=done]) #panel > * { pointer-events: auto; }
+[data-full] #panel { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; max-height: none; min-height: 0; overflow: visible; pointer-events: none; }
+[data-full] #panel > * { pointer-events: auto; }
 [data-screen=home] #top { justify-content: space-between; padding: 14px 20px 0; pointer-events: none; }
 .date, .streak { display: flex; align-items: center; gap: 7px; min-height: 44px; font: italic 500 15px/1.15 var(--text); }
 .date b, .streak b { font-size: 50px; line-height: 0.85; }
@@ -226,14 +228,14 @@ h2 { font-size: 34px; }
 :lang(te) .menu a.main::before { bottom: -6px; }
 .menu em { margin: 0 9px 0 0; font-size: 14px; }
 [data-screen=home] .today { gap: 2px; align-content: end; min-height: 48px; transition: opacity 0.15s; }
+/* Without the 3D body nobody carries today's word */
+[data-flat] .today .sr { position: static; width: auto; height: auto; clip-path: none; font-size: 40px; }
 [data-screen=home] #tag { top: auto; bottom: 20px; color: var(--paper); paint-order: stroke; -webkit-text-stroke: 5px var(--black); }
 :not(:lang(en)) > :is(.date, .streak) { font-size: 14px; }
-:is([data-screen=home], [data-screen=done]) #turn { display: none; }
+[data-full] #turn { display: none; }
 .exploring .today { opacity: 0; }
 .exploring .menu { opacity: 0.12; }
 .fresh .menu a { animation: page 0.4s calc(var(--i) * 0.035s) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-/* The legs go down into the water instead of ending at the edge of the picture */
-:is([data-screen=welcome], [data-screen=muscle]) #view { mask-image: linear-gradient(transparent, #000 40px calc(100% - 40px), transparent); }
 
 /* A set: only the number, one line from the coach and the way out */
 .cue { min-height: 2.8em; margin: 6px 0 12px; font-size: 17px; line-height: 1.35; }
@@ -246,16 +248,25 @@ h2 { font-size: 34px; }
 .did button { place-content: center; width: 46px; min-height: 46px; font-size: 30px; text-decoration: none !important; }
 .did.pace button { width: auto; padding: 0 8px; font-size: 19px; text-decoration: underline 1px !important; }
 
-/* The end: today's muscles on the body, with every drawing one step further */
-[data-screen=done] #stage { pointer-events: none; }
-[data-screen=done] .quests { align-self: flex-end; width: 42%; margin: 0; }
-[data-screen=done] .quests li { border: 0; padding: 0 0 14px; }
-[data-screen=done] .quests small { grid-area: auto; color: var(--ink); }
-[data-screen=done] .quests b { font-size: 28px; }
-[data-screen=done] .note { max-width: 100%; margin-bottom: 4px; color: var(--ink); font-style: italic; }
-@media (max-height: 720px) { [data-screen=done] .quests li { padding-bottom: 7px; } [data-screen=done] .quests li:nth-child(n + 5) { display: none; } [data-screen=done] .quests b { font-size: 24px; } }
+/* The end: today's muscles on the body, with every drawing one step further. Every workout is a page of their book. */
+.folio { display: grid; justify-items: end; margin-left: auto; padding-top: 4px; font: italic 500 15px/1.15 var(--text); }
+.folio b { font-size: 40px; line-height: 0.85; }
+[data-screen=done] #top { position: absolute; right: 0; }
+[data-full] .quests { align-self: flex-end; width: 42%; margin: 0; }
+[data-full] .quests li { border: 0; padding: 0 0 14px; }
+[data-full] .quests small { grid-area: auto; color: var(--ink); }
+[data-full] .quests b { font-size: 28px; }
+[data-full] .pair { grid-template-columns: auto 1fr; gap: 26px; }
+[data-full] .pair button { -webkit-text-stroke: 0; }
+/* These words are longer in most Indian languages */
+:not(:lang(en)) > [data-full] .pair .main { font-size: 24px; }
+:not(:lang(en)) > [data-full] .quests small { font-size: 13px; white-space: nowrap; }
+[data-full] .note + .main { margin-top: 12px; }
+[data-full] .note { max-width: 100%; margin-bottom: 4px; color: var(--ink); font-style: italic; }
+@media (max-height: 720px) { [data-full] .quests li { padding-bottom: 7px; } [data-full] .quests b { font-size: 24px; } }
 .level { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
 .level .bar { flex: 1; }
+.level + details { margin-bottom: 26px; border-bottom: 1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }

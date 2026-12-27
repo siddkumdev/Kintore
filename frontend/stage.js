@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Rig, STAND, mix, pose } from "./rig.js";
 import { buildProps } from "./props.js";
 import { GLSL, ground, ink } from "./ink.js";
+import { Carry } from "./carry.js";
 
 const VERT = /* glsl */ `
 uniform sampler2D bones, parts;
@@ -53,8 +54,16 @@ void main() {
 #endif
 }`;
 
+// When the figure draws itself, every line grows along its muscle. x: is the line here yet? y: the white behind it, which black pages need?
+const GROW = /* glsl */ `
+vec2 grown(bool muscle, float along, vec2 at, float size, float part, float high) {
+  float late = .45 * hash(vec2(lineAt(at.x, size, 6.), part)) + .25 * hash(vec2(part, 9.)), k = born * 2.2 - late - (muscle ? along : 1. - clamp(high / 1.8, 0., 1.));
+  return step(vec2(0., .35), vec2(k));
+}`;
+
 const FRAG = /* glsl */ `
 ${GLSL}
+${GROW}
 uniform float reveal;
 in float vHigh, vCrease;
 in vec2 vInner, vFibre;
@@ -88,16 +97,34 @@ void main() {
   float solid = smoothstep(.42, .62, cave) * mix(.55, 1., done);
   float cover = 1. - (1. - main1) * (1. - cross2) * (1. - solid);
   vec3 fill = mix(mix(cPaper, vec3(1.), .7), mix(cNeon, cPeak, smoothstep(.15, .95, tight)), lit);
-  color = vec4(mix(fill, cInk, cover), 1.);
+  if (born < 1.) {
+    vec2 there = grown(muscle, along, at, size, vPart, vRest.y);
+    cover *= there.x;
+    if (there.y < .5) { color = under() ? shown(mix(cInk, cPaper, cover), 1.) : shown(mix(cPaper, cInk, cover), 1.); return; }
+  }
+  color = shown(mix(fill, cInk, cover), 1.);
 }`;
 
 const OUTLINE = /* glsl */ `
 ${GLSL}
+${GROW}
 uniform float reveal;
 in float vHigh;
+in vec2 vFibre;
+in vec3 vView, vRest;
+flat in vec4 vState;
+flat in vec2 vDrawn;
+flat in float vPart;
 void main() {
   if (vHigh > reveal) discard;
-  color = vec4(cInk, 1.);
+  vec2 there = vec2(1.);
+  if (born < 1.) {
+    bool muscle = vState.w >= 0.;
+    float along = clamp(vFibre.y, 0., 1.);
+    there = grown(muscle, along, muscle ? vec2(vFibre.x * .16, along * vDrawn.y) : vec2(vRest.y, vRest.x + vRest.z), px * -vView.z, vPart, vRest.y);
+    if (there.x < .5) discard;
+  }
+  color = shown(there.y < .5 && under() ? cPaper : cInk, 1.);
 }`;
 
 // A see-through outline of the figure, brightest at its edges
@@ -107,7 +134,7 @@ uniform float ghost;
 in vec3 vView, vNormal;
 void main() {
   float rim = pow(1. - max(dot(normalize(vNormal), normalize(-vView)), 0.), 1.6);
-  color = vec4(under() ? cNeon : cInk, (.08 + .85 * rim) * ghost);
+  color = shown(under() ? cNeon : cInk, (.08 + .85 * rim) * ghost);
 }`;
 
 const PICK = /* glsl */ `
@@ -127,9 +154,6 @@ export const FRONT = {
   leg: LEGS[1], arm: { u: [0.24, -1, -0.06], f: [0.15, 0, 1], e: 20, thumb: [1, 0, 0.25], curl: 0.35 },
   R: { leg: LEGS[0], arm: { u: [0.26, -1, -0.02], f: [0.22, 0, 1], e: 24, thumb: [1, 0, 0.3], curl: 0.3 } },
 };
-// Both arms flexed, for the end of a workout
-const UP = { u: [0.95, 0.12, 0.12], f: [-0.15, 1, 0.1], e: 112, thumb: [-0.2, 0.2, -1], curl: 1, wrist: -20 };
-export const FLEX = { hip: [-0.02, 0.957, 0], roll: 2, side: -3, twist: 4, leg: LEGS[1], arm: UP, R: { leg: LEGS[0], arm: UP } };
 // One arm up, which spreads the back
 export const BACK = {
   hip: [0.02, 0.957, 0], roll: -3, side: 5,
@@ -166,6 +190,10 @@ export class Stage {
     this.idle = pose(FRONT);
     this.pickTarget = new THREE.WebGLRenderTarget(1, 1);
     this.models = {};
+    // Where the picture is, in pixels of the canvas. The camera flies there when a page puts it somewhere else. Null fills the canvas.
+    this.to = null;
+    this.carry = new Carry(this);
+    this.fade = 0;
   }
 
   async load(sex) {
@@ -228,6 +256,7 @@ export class Stage {
   // Null shows the figure standing, for the home screen
   setExercise(ex) {
     this.morph?.stop();
+    this.blend();
     this.exercise = ex ?? null;
     this.haunted = false;
     this.pace = null; // seconds per rep, if not the exercise's own
@@ -261,7 +290,7 @@ export class Stage {
       // Everything is shared with the figure except the bones and how visible it is
       const uniforms = { ...this.uniforms, bones: { value: null }, ghost: { value: 0 } };
       const mesh = (extra, order) => {
-        const m = new THREE.Mesh(this.body.geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GHOST, uniforms, glslVersion: THREE.GLSL3, transparent: true, ...extra }));
+        const m = new THREE.Mesh(this.body.geometry, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GHOST, uniforms, glslVersion: THREE.GLSL3, transparent: true, premultipliedAlpha: true, ...extra }));
         m.frustumCulled = false;
         m.renderOrder = order;
         return m;
@@ -306,24 +335,30 @@ export class Stage {
   // Glow per muscle group, 0 to 1. The groups in `beat` pulse instead.
   light(groups, beat = []) { this.picked = new Map(Object.entries(groups)); this.beat = beat; }
 
+  get goalBox() { return this.to ?? { x: 0, y: 0, w: this.canvas.clientWidth, h: this.canvas.clientHeight }; }
+
   // Narrow phones need the camera further back, and so does a short picture with its lowest `room` pixels covered
   get back() {
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const { w, h } = this.goalBox;
     return Math.max(h / Math.max(h - this.room, 1), ((this.exercise ? 0.84 : 0.72) * h) / w);
   }
 
   // Stands the figure on the line `floor` pixels from the top, as tall as fits below `top` but between `least` and `most` pixels a metre.
-  // Below `least` it stays that size, and the head goes behind whatever is above it.
-  place(top, floor, least, most) {
+  // Below `least` it stays that size, and the head goes behind whatever is above it. `tall` is what has to fit, in metres.
+  place(top, floor, least, most, tall = this.info?.size[1]) {
     if (!this.info) return;
-    const h = this.canvas.clientHeight, px = Math.min(Math.max((floor - top) / this.info.size[1], least), most);
+    const { h } = this.goalBox, px = Math.min(Math.max((floor - top) / tall, least), most);
     Object.assign(this.goal, { dist: h / (px * 2 * Math.tan(this.camera.fov * Math.PI / 360) * this.back), look: [0, this.info.min[1] + (floor - h / 2) / px, 0] });
   }
 
   frame(dt) {
     if (!this.body || !this.canvas.clientWidth) return;
-    const ex = this.exercise, r = this.rig, n = this.info.parts.length;
+    const ex = this.exercise, r = this.rig, n = this.info.parts.length, { born } = ink, { carry } = this;
     this.uniforms.time.value += dt;
+    born.value = Math.min(1, born.value + dt / 1.9);
+    // He raises his arms for the word once most of him is drawn
+    const lifting = !ex && carry.on && born.value > 0.6;
+    if (lifting || carry.word.visible) carry.step(dt);
     let p;
     if (ex) {
       if (this.playing) {
@@ -334,16 +369,20 @@ export class Stage {
       p = this.at(this.clock);
     } else {
       const b = Math.sin(this.uniforms.time.value * 1.7);
-      this.idle = mix(this.idle, pose(this.stance), Math.min(1, dt * 6));
-      p = { ...this.idle, spine: b * 0.8 - 1, shrug: b * 1.2 };
+      const want = lifting ? carry.pose(dt) : pose(this.stance), name = lifting ? carry.name : this.stance;
+      if (name !== this.name) { this.name = name; this.blend(); this.idle = want; }
+      this.idle = mix(this.idle, want, Math.min(1, dt * (lifting ? 13 : 6)));
+      p = { ...this.idle, spine: (this.idle.spine ?? 0) + b * 0.8 - 1, shrug: b * 1.2 };
+      if (lifting) p = carry.bend(p);
     }
     const pulse = 0.74 + 0.14 * Math.sin(this.uniforms.time.value * 2.6);
-    const len = r.solve(p).measure();
+    const len = r.solve(p).measure(), old = this.moveOver(dt);
+    if (carry.word.visible) carry.hang(p, old);
     for (let i = 0; i < n; i++) {
       const part = this.info.parts[i], o = i * 4, muscle = part.group !== "body";
       const span = ex ? this.max[i] - this.min[i] : 0;
       // Muscles that hold still (a plank) glow steadily instead
-      const tight = ex ? (span > 0.025 ? (this.max[i] - len[i]) / span : 0.6 + 0.15 * Math.sin(this.uniforms.time.value * 3)) : 0;
+      const tight = ex ? (span > 0.025 ? (this.max[i] - len[i]) / span : 0.6 + 0.15 * Math.sin(this.uniforms.time.value * 3)) : lifting ? carry.tight(i, len[i]) : 0;
       this.state[o] = ex ? this.work[i] : 0;
       this.state[o + 1] = tight;
       this.state[o + 2] = muscle ? THREE.MathUtils.clamp((1 / Math.sqrt(Math.max(len[i], 0.4)) - 1) * 0.030, -0.006, 0.011) : 0;
@@ -368,6 +407,26 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
   }
 
+  // From here he moves over to whatever pose comes next, instead of jumping
+  blend() {
+    if (!this.rig || this.still) return;
+    this.before = this.rig.skin.slice();
+    this.fade = 1;
+    this.carry.mark();
+  }
+  // Returns how much of the old pose is left. Turns can be written in two ways, so the sign has to match first.
+  moveOver(dt) {
+    if (!this.fade) return 0;
+    this.fade = Math.max(0, this.fade - dt / 0.42);
+    const { skin: now, count } = this.rig, was = this.before, old = this.fade * this.fade * (3 - 2 * this.fade), half = count * 4;
+    if (was.length !== now.length) return 0;
+    for (let q = 0; q < half; q += 4) {
+      const sign = now[q] * was[q] + now[q + 1] * was[q + 1] + now[q + 2] * was[q + 2] + now[q + 3] * was[q + 3] < 0 ? -1 : 1;
+      for (let c = 0; c < 4; c++) for (const j of [q + c, half + q + c]) now[j] += (was[j] * sign - now[j]) * old;
+    }
+    return old;
+  }
+
   // Puts the figure and its equipment at a point in the rep, 0 to 1, without drawing it
   pretend(t) {
     this.rig.solve(this.at(t));
@@ -375,33 +434,56 @@ export class Stage {
     this.uniforms.bones.value.needsUpdate = true;
   }
 
+  // Him as he stands here, in a picture of w by h with the water at `shore` and his feet at `foot`. The next frame draws the page again.
+  photo(w, h, { box, top, foot, shore, roll, dark }) {
+    const { goal, view, to, still } = this;
+    Object.assign(this, { size: [w, h], to: box, goal: { ...goal }, view: { ...view }, still: true });
+    this.place(top, foot, 0, 1e4, this.carry.top);
+    ink.sea.value.set((h - shore) * 2, 2, 1, shore);
+    ink.ends.value.set(-1e6, 1, 1e6, 1);
+    ink.voice.value.fill(0);
+    ink.night.value = dark;
+    ink.roll.value = roll;
+    ink.wide.value = w;
+    ink.born.value = 1;
+    this.frame(1);
+    Object.assign(this, { size: null, goal, view, to, still, w: 0 });
+    return this.canvas;
+  }
+
   // Jump to the exercise's start pose and final camera angle, without easing
   settle() {
     this.playing = false;
-    this.clock = 0;
+    this.clock = this.fade = 0;
     this.aim(9);
     this.frame(0);
   }
 
   aim(dt) {
-    const k = Math.min(1, dt * 6), v = this.view, g = this.goal;
+    const k = this.still ? 1 : Math.min(1, dt * 6), v = this.view, g = this.goal;
     for (const q of ["yaw", "tilt", "dist"]) v[q] += (g[q] - v[q]) * k;
     v.look = v.look.map((x, i) => x + (g.look[i] - x) * k);
-    const { clientWidth: w, clientHeight: h } = this.canvas;
-    if (w !== this.w || h !== this.h) {
-      this.w = w; this.h = h;
-      this.renderer.setSize(w, h, false);
-      this.camera.aspect = w / h;
+    const [W, H] = this.size ?? [this.canvas.clientWidth, this.canvas.clientHeight];
+    if (W !== this.w || H !== this.h) {
+      this.w = W; this.h = H;
+      this.renderer.setSize(W, H, false);
       ink.texel.value.set(2, 2).divide(this.renderer.getDrawingBufferSize(new THREE.Vector2()));
-      ink.px.value = Math.tan(this.camera.fov * Math.PI / 360) * ink.texel.value.y;
+      this.box = null;
     }
+    const to = { ...this.goalBox, back: this.back, room: this.room }, o = (this.box ??= to);
+    for (const q in to) o[q] += (to[q] - o[q]) * k;
+    this.settled = Math.abs(to.y - o.y) + Math.abs(to.h - o.h) < 1;
+    ink.px.value = Math.tan(this.camera.fov * Math.PI / 360) / o.h * 2 / this.renderer.getPixelRatio();
     // Keep the figure and its equipment in view on narrow phones
-    const dist = v.dist * this.back, a = v.yaw * Math.PI / 180, b = v.tilt * Math.PI / 180;
-    const y = v.look[1] - (this.room / h) * dist * Math.tan(this.camera.fov * Math.PI / 360);
+    const dist = v.dist * o.back, a = v.yaw * Math.PI / 180, b = v.tilt * Math.PI / 180;
+    const y = v.look[1] - (o.room / o.h) * dist * Math.tan(this.camera.fov * Math.PI / 360);
     this.camera.position.set(v.look[0] + dist * Math.sin(a) * Math.cos(b), y + dist * Math.sin(b), v.look[2] + dist * Math.cos(a) * Math.cos(b));
     this.camera.lookAt(v.look[0], y, v.look[2]);
-    this.camera.updateProjectionMatrix();
+    this.camera.aspect = o.w / o.h;
+    this.whole();
   }
+  // Shows the picture where it belongs, with the rest of the page around it
+  whole() { const { x, y, w, h } = this.box; this.camera.setViewOffset(w, h, -x, -y, this.w, this.h); }
 
   // Which muscle group is under a finger. Near misses count, because the gaps between muscles are thin.
   pick(x, y) {
@@ -413,13 +495,20 @@ export class Stage {
   }
 
   hit(clientX, clientY) {
-    if (!this.body) return null;
-    const box = this.canvas.getBoundingClientRect();
-    this.camera.setViewOffset(box.width, box.height, clientX - box.left, clientY - box.top, 1, 1);
+    if (!this.body || !this.box) return null;
+    const page = this.canvas.getBoundingClientRect(), { x, y, w, h } = this.box, { bones } = this.uniforms, now = bones.value;
+    this.camera.setViewOffset(w, h, clientX - page.left - x, clientY - page.top - y, 1, 1);
     this.around.visible = false;
+    // Muscles move away from the finger during a lift, so touching goes by how he stands in between
+    if (this.carry.on && !this.exercise) {
+      const key = `${this.sex}${this.carry.how}`;
+      if (key !== this.restKey) { this.restKey = key; this.restSkin?.dispose(); this.restSkin = skinOf(this.carry.rest); this.restSkin.needsUpdate = true; }
+      bones.value = this.restSkin;
+    }
     const px = this.read(1, 1);
+    bones.value = now;
     this.around.visible = true;
-    this.camera.clearViewOffset();
+    this.whole();
     return this.partIn(px, 0)?.group ?? null;
   }
 
@@ -443,11 +532,13 @@ export class Stage {
 
   // The picture in cells of `cell` pixels: the muscle in each, null for anything else and undefined where it's empty
   map(cell) {
-    const w = Math.ceil(this.canvas.clientWidth / cell), h = Math.ceil(this.canvas.clientHeight / cell);
+    const w = Math.ceil(this.box.w / cell), h = Math.ceil(this.box.h / cell);
+    this.camera.clearViewOffset();
     const hide = this.around.children.filter((o) => o !== this.props && o.visible);
     hide.forEach((o) => (o.visible = false));
     const px = this.read(w, h);
     hide.forEach((o) => (o.visible = true));
+    this.whole();
     // The first row is the bottom one
     return { w, h, at: (x, y) => { const i = ((h - 1 - y) * w + x) * 4; return x >= 0 && y >= 0 && x < w && y < h && px[i + 3] ? this.partIn(px, i) : undefined; } };
   }
@@ -463,7 +554,7 @@ export class Stage {
     return best;
   }
 
-  // Where a point of the skin is on the screen now, in pixels, and how much it faces the camera. The same sums as in VERT.
+  // Where a point of the skin is in the picture now, in pixels, and how much it faces the camera. The same sums as in VERT.
   spot(i) {
     const { position: P, normal: N, joint: J, weight: W } = this.body.geometry.attributes, { skin, count } = this.rig, r = new THREE.Vector4(0, 0, 0, 0), d = new THREE.Vector4(0, 0, 0, 0), q = new THREE.Vector4();
     for (let k = 0; k < 4; k++) {
@@ -476,6 +567,6 @@ export class Stage {
     at.add(b.clone().multiplyScalar(turn.w).addScaledVector(a, -d.w / len).add(a.clone().cross(b)).multiplyScalar(2));
     const front = new THREE.Vector3().fromBufferAttribute(N, i).applyQuaternion(turn).dot(this.camera.position.clone().sub(at).normalize());
     at.project(this.camera);
-    return { x: (at.x + 1) / 2 * this.canvas.clientWidth, y: (1 - at.y) / 2 * this.canvas.clientHeight, front };
+    return { x: (at.x + 1) / 2 * this.w - this.box.x, y: (1 - at.y) / 2 * this.h - this.box.y, front };
   }
 }

@@ -29,16 +29,22 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 
 - **A phone app.** Design for a phone held upright. It should never feel like a website, and it must stay uncluttered.
 - **An old anatomy book with the menus of a game.** Chosen on Dec 27, because the old look felt like every other fitness app. The big slanted words come from Persona 3 Reload, and the 3D body is drawn in ink like an engraving, with Latin names and figure numbers.
-- **Giant letters behind, black water below.** Also chosen on Dec 27, because the pages felt empty. Giant slanted letters stand behind the body, and black water with engraved waves fills the bottom of every page. Everything people read or tap is in the water, light on black. `layout()` in `frontend/app.js` decides how high the water stands.
+- **He carries the word.** Chosen on Dec 27, because the app looked like a poster and behaved like one. Today's workout is a heavy 3D word in his hands. Touch a muscle and he lifts its name with that muscle. When a page opens the word drops into his hands, and Start makes him push it off the page. After a workout he holds its name up like a trophy.
+- **The streak shows in his body.** After days off he bends and shakes under the word. Normally he uses two hands, and after 7 days in a row one hand is enough.
+- **The water is the coach.** Black water with engraved waves fills the bottom of every page. The coach's voice pushes it up: soft hills when he is friendly, sharp and orange in the last three reps. Everything people read or tap is in the water, light on black. `layout()` in `frontend/app.js` decides how high it stands.
+- **No cuts.** There is one body on one page. The camera flies to its next place, the poses melt into each other, and the water rises over him on pages without a body.
+- **He draws himself.** When the app opens, ink runs along his muscles until he is complete, in about two seconds.
+- **A page to keep.** Every finished workout is a numbered page of the user's own anatomy book, listed in Profile. Share turns it into a picture of 1080 by 1920.
+- **No new sounds or vibration.** They were offered on Dec 27 and not picked.
 - **Two voices:** heavy slanted capitals (Barlow Condensed) for names and things to tap, a plain font (Instrument Sans) for everything that explains. Indian languages use Anek for both. Buttons are words. No icons, cards or rounded corners.
 - **Light, then dark to train.** Above the water the page is paper. When a set starts, the water rises over the whole page, and it goes back down for the rest. Seen from the gym floor, dark means work and light means rest.
-- **Dark mode:** the app follows the phone until people choose Light or Dark in Settings. In dark mode the page is black, and the giant letters and waves are neon. The body is white in both, because it was hard to see as white lines on black.
-- **The home screen** is the body with the menu beside it: Start, Learn, Scan, Create, Profile, Settings. The giant letters behind it say what today is about. `dayPlan()` in `frontend/plan.js` picks it, and today's muscles pulse. Drag over the body to light up muscles, tap one for its exercises, drag beside it to turn it.
+- **Dark mode:** the app follows the phone until people choose Light or Dark in Settings. In dark mode the page is black, and his word and the waves are neon. The body is white in both, because it was hard to see as white lines on black.
+- **The home screen** is the body with the menu beside it: Start, Learn, Scan, Create, Profile, Settings. The word he carries says what today is about. `dayPlan()` in `frontend/plan.js` picks it, and today's muscles pulse. Drag over the body to try the muscles, tap one for its exercises, drag beside it to turn it.
 - **The highlighted word is the next thing to do:** Start on a training day, Learn on a rest day. From 6 pm it turns orange if the streak is about to end.
-- **Calm, not flashy.** Nobody looks at the phone during a set, so the start and the end of a workout matter most. No explosions and no full-screen effects.
+- **Calm, not flashy.** Nobody looks at the phone during a set, so the start and the end of a workout matter most. No explosions and no full-screen effects. For people who turned animations off on their phone, nothing falls, shakes or flies.
 - **Progress is a drawing.** A muscle starts as a pencil sketch, and every rep inks in a bit more until it is finished, after about 11 workouts. It is a rough guess that is fun to watch, not a measurement, so never present it as one.
 - **A reason to open it daily:** one new move a day, a streak that also counts learning on rest days, and trained muscles that stay tinted for a week.
-- **Colours:** paper `#f1f5ee`, black `#0b0d0b`, neon `#b4ff2b`, orange `#ff6a2b`. Neon is a highlighter behind black words, never text on paper. On black it can also be the giant letters and the waves. On a muscle, neon always means stretched and orange always means squeezed.
+- **Colours:** paper `#f1f5ee`, black `#0b0d0b`, neon `#b4ff2b`, orange `#ff6a2b`. Neon is a highlighter behind black words, never text on paper. On black it can also be his word and the waves. On a muscle, neon always means stretched and orange always means squeezed.
 - **Languages:** English first, plus the 10 Indian languages Bulbul speaks.
 - Only commit artwork whose licence allows it. The 3D figures are our own work, so they are fine.
 
@@ -65,7 +71,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Current state
 
-- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels (in Profile), 11 languages, rest timer, light and dark mode, a drawing of the body that fills in with every rep, and a ghost of your last workout that you try to beat by one rep. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
+- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels (in Profile), 11 languages, rest timer, light and dark mode, a drawing of the body that fills in with every rep, a word he carries and lifts, waves that move with the coach's voice, a book with a page for every finished workout, and a ghost of your last workout that you try to beat by one rep. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`.
 - **Coach's voice, decided on Dec 26:** English uses `ashwin_en_sports_energetic`, chosen from 26 voices. Keep it. The voices for the other 10 languages are not decided yet, because nobody has listened to them.
 - **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, and a short try with the real key on Dec 26 worked: 3 workouts, 2 voice clips and 1 answer, each in under a second. **Not every muscle and language has been tried.** Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: only the English voice has been heard and approved.
@@ -85,8 +91,12 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `frontend/coach.js` | What the coach says and when |
 | `frontend/props.js` | Gym equipment |
 | `frontend/ink.js` | How the 3D parts are drawn: black ink lines on white. Equipment turns into white lines on black under water and in dark mode |
-| `frontend/sea.js` | The paper, the black water and its waves behind every page |
-| `frontend/stage.js` | The figure, its colours and the camera |
+| `frontend/sea.js` | The paper, the black water and its waves behind every page. Its waves must stay the same as `under()` in `ink.js`, and `sea.test.js` checks that |
+| `frontend/stage.js` | The figure, its colours and the camera. `to` is where the picture belongs on the page |
+| `frontend/carry.js` | How he carries and lifts the word: a pose for every streak and every muscle, and what happens when it lands |
+| `frontend/word.js` | The 3D letters of that word |
+| `frontend/page.js` | The picture people share after a workout |
+| `frontend/voice.js` | Plays the coach, and measures how loud he is for the waves |
 | `frontend/labels.js` | Muscle names, with thin lines to the muscles |
 | `frontend/morph.js` | Turns the photo into the 3D machine |
 | `frontend/equipment.json` | Machines the scanner knows and the exercises for each |

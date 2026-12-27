@@ -2,7 +2,7 @@
 
 An AI gym coach for beginners and regulars who want to try new exercises or train new muscle groups. Built for the Sarvam Year-End Hackathon, Hit the Gym track.
 
-<img src="docs/main-screen.png" alt="Four screens: the home screen with an ink drawing of the body in front of the giant words Chest Day, the same screen in dark mode, a squat set on black with a giant rep counter, and the end of a leg day with a progress bar for each muscle" width="900">
+<img src="docs/main-screen.png" alt="Four screens: an ink drawing of a body holds up the words Chest Day on the home screen, squats with the word Quads in dark mode, does a bench press while the coach's voice makes orange waves, and holds up Leg Day at the end of a workout, next to a progress bar for each muscle" width="900">
 
 ## Run it
 
@@ -43,17 +43,19 @@ Every visitor has a limit per minute and per day, and so does everyone together,
 
 ## What works
 
-- A 3D male or female muscle figure, drawn in ink like an old anatomy book. Drag over it to light up muscles, tap one to see its exercises.
+- A 3D male or female muscle figure, drawn in ink like an old anatomy book. He carries today's workout as a heavy word, and the longer your streak, the easier he carries it.
+- Touch a muscle and he lifts its name with exactly that muscle. Tap it to see its exercises.
 - 112 exercises, each acted out by the figure. Working muscles turn green while stretched and orange while squeezed.
 - Onboarding in your own language: five quick questions, and the 3D body acts out each answer.
 - Scan a gym machine: Gemma 4 on Sarvam recognises it, and your photo breaks into dots of ink that rebuild it in 3D, with the figure showing you how to use it.
 - Workouts that fit your equipment: a full gym, whatever you own at home, or nothing at all. Every muscle has moves in every setup.
 - Ready-made routines that put new exercises first, and your own saved workouts.
 - A set-by-set workout with a rep counter, with a voice coach or visual only.
-- A voice coach who is a friendly gym buddy, and gets strict for the last three reps.
+- A voice coach who is a friendly gym buddy, and gets strict for the last three reps. The water on every page moves with his voice.
 - A rest timer, and a see-through ghost of your last workout that you try to beat by one rep.
 - One new move to learn every day, a streak and levels.
 - Your body is a drawing. Every rep inks in the muscles it worked, until each one is finished.
+- Every finished workout becomes a numbered page of your own anatomy book, and a picture you can share.
 - English and 10 Indian languages. Sarvam 105B translated the text.
 
 ## Built, but only tried briefly with a real key

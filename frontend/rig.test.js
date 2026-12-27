@@ -5,10 +5,12 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 
 register("data:text/javascript," + encodeURIComponent(`export const resolve = (s, c, next) => s === "three" ? { url: ${JSON.stringify(new URL("vendor/three.module.min.js", import.meta.url).href)}, shortCircuit: true } : next(s, c);`));
-const { Rig, pose } = await import("./rig.js");
+const { Rig, mix, pose } = await import("./rig.js");
 const { Vector3 } = await import("three");
 
 const { BY_ID } = await import("./exercises.js");
+const { AREAS } = await import("./plan.js");
+const { LIFTS, WAYS } = await import("./carry.js");
 
 function figure(sex) {
   const read = (f) => readFileSync(new URL(`models/${sex}.${f}`, import.meta.url));
@@ -72,5 +74,19 @@ test("muscles are shortest where the exercise squeezes them", () => {
   for (const [id, group] of [["dumbbell-curl", "biceps"], ["barbell-row", "lats"], ["pull-up", "lats"], ["overhead-press", "shoulders"], ["lateral-raise", "shoulders"], ["dumbbell-fly", "chest"], ["cable-pushdown", "triceps"]]) {
     const { keys } = BY_ID[id];
     assert.ok(length(keys.at(-1), group) < length(keys[0], group), id);
+  }
+});
+
+for (const sex of ["male", "female"]) test(`the ${sex} figure lifts the word with the muscle people touch, and never drops it`, () => {
+  const { rig, info } = figure(sex);
+  for (const [area, keys] of Object.entries(LIFTS)) {
+    const [from, to] = [0, 1].map((t) => [...rig.solve(pose(mix(...keys, t))).measure()]);
+    const most = Math.max(...info.parts.map((p, i) => (AREAS[area].includes(p.group) ? Math.abs(from[i] - to[i]) / from[i] : 0)));
+    assert.ok(most > 0.02, `${area} only changes by ${(most * 100).toFixed(1)}%`);
+  }
+  for (const [i, p] of [...WAYS, ...Object.values(LIFTS).flat()].entries()) {
+    rig.solve(pose(p));
+    const at = rig.carry("chest", new Vector3(...p.bar)), near = Math.min(...["l", "r"].map((s) => Math.abs(rig.at[`hand_${s}`].y - at.y)));
+    assert.ok(near < 0.16, `pose ${i}: his nearest hand is ${(near * 100).toFixed(0)} cm from the word`);
   }
 });
