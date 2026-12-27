@@ -1,26 +1,34 @@
-/* An old anatomy book with the menus of a game: loud slanted words on paper, ink drawings, and a neon highlighter for what matters.
-   For a set, the page sinks into black water. The colours swap with [data-night]. */
+/* An anatomy poster with the menus of a game: a white body drawn in ink stands in black water, in front of giant slanted letters.
+   Above the water the page is paper, or black in dark mode. What you read and tap is in the water, so it looks the same in both. */
 :root {
   --paper: #f1f5ee; --black: #0b0d0b; --neon: #b4ff2b; --hot: #ff6a2b;
   --page: var(--paper); --ink: var(--black); --quiet: #59625a; --line: #b9c2b7; --mark: var(--neon);
-  --loud: "Anek Latin", "Anek Devanagari", "Anek Bangla", "Anek Kannada", "Anek Malayalam", "Anek Odia", "Anek Gurmukhi", "Anek Tamil", "Anek Telugu", "Anek Gujarati", "Arial Narrow", sans-serif;
-  --book: "IM Fell DW Pica", "Tiro Devanagari Hindi", "Tiro Bangla", "Tiro Kannada", "Noto Serif Malayalam", "Noto Serif Oriya", "Tiro Gurmukhi", "Tiro Tamil", "Tiro Telugu", "Noto Serif Gujarati", Georgia, serif;
+  --scripts: "Anek Devanagari", "Anek Bangla", "Anek Kannada", "Anek Malayalam", "Anek Odia", "Anek Gurmukhi", "Anek Tamil", "Anek Telugu", "Anek Gujarati";
+  --loud: "Barlow Condensed", var(--scripts), "Arial Narrow", sans-serif;
+  --text: "Instrument Sans", var(--scripts), system-ui, sans-serif;
 }
-[data-night] { --page: var(--black); --ink: var(--paper); --quiet: #a3ada4; --line: #3b443c; }
+/* [data-night] is on during a set, when the water covers the whole page */
+[data-dark], [data-night], #panel, #strain, #stage:not(:has(#strain[hidden])) #turn { --page: var(--black); --ink: var(--paper); --quiet: #a3ada4; --line: #3b443c; color: var(--ink); color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
-html { overflow: hidden; background: var(--paper); }
-body { display: flex; position: relative; z-index: 0; flex-direction: column; max-width: 480px; height: 100dvh; margin: 0 auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overflow: hidden; color: var(--ink); font: 18px/1.35 var(--book); }
-/* The black water. app.js cuts its waves. */
-#sea { position: fixed; z-index: -2; inset: 0; background: var(--black); }
+html { display: grid; place-items: center; height: 100%; overflow: hidden; background: var(--page); }
+body { display: flex; position: relative; z-index: 0; flex-direction: column; width: 100%; max-width: 480px; height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overflow: hidden; color: var(--ink); font: 500 16px/1.4 var(--text); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Dragging on the body must not select text, but people may want to copy what they typed or what the coach said */
+input, .answer { -webkit-user-select: text; user-select: text; }
+/* On a computer the app is the size of a phone, or the page would look empty */
+@media (min-width: 600px) {
+  html { background: #ccd4c8; }
+  html[data-dark] { background: #1d221e; }
+  body { max-height: 1000px; box-shadow: 0 16px 60px rgb(0 0 0 / 0.4); }
+}
+#sea { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; }
 
-/* The two voices: loud for things to tap and names, the book for everything explained */
-h1, h2, b, legend, summary, button, .button, .plain, .chip span, .menu, em, #back, #tag { font-family: var(--loud); font-weight: 800; font-stretch: 75%; font-style: italic; line-height: 0.92; letter-spacing: -0.01em; text-transform: uppercase; }
-:not(:lang(en)) :is(h1, h2, b, legend, summary, button, .button, .plain, .chip span, .menu, em, #back, #tag) { line-height: 1.16; letter-spacing: 0; }
+/* The two voices: loud for things to tap and names, plain for everything explained */
+h1, h2, b, legend, summary, button, .button, .plain, .chip span, .menu, em, #back, #tag { font-family: var(--loud); font-weight: 900; font-stretch: 75%; font-style: italic; line-height: 0.92; text-transform: uppercase; }
+:not(:lang(en)) :is(h1, h2, b, legend, summary, button, .button, .plain, .chip span, .menu, em, #back, #tag) { font-weight: 800; line-height: 1.16; }
 a { color: inherit; text-decoration: none; }
-small { font: italic 17px/1.2 var(--book); letter-spacing: 0; text-transform: none; }
-svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; flex: none; }
+small { font: italic 500 15px/1.25 var(--text); letter-spacing: 0; text-transform: none; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; flex: none; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .sr:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20px; background: var(--page); }
@@ -28,18 +36,32 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20
 /* A highlighter stroke behind a word */
 .mark, em, .main { position: relative; z-index: 0; color: var(--black); }
 .mark::before, em::before, .main::before { content: ""; position: absolute; z-index: -1; inset: 0; transform: skewX(-14deg); background: var(--mark); }
+/* Waves, thin lines and muscles stop just before small words, so those stay readable */
+#labels p, .ends, .today, #panel > :first-child, [data-screen=done] #panel { paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
+.mark, em, .main, :checked + span, [aria-pressed=true] { -webkit-text-stroke: 0; }
 
-#top { display: flex; z-index: 2; align-items: flex-start; gap: 6px; min-height: 60px; padding: 12px 20px 6px 8px; }
-#top h1 { flex: 1; min-width: 0; padding-top: 8px; font-size: 46px; overflow-wrap: anywhere; }
-#top h1:first-child { padding-left: 12px; }
+/* The colour changes when the water gets there */
+#top { display: flex; z-index: 2; align-items: flex-start; gap: 6px; min-height: 60px; padding: 12px 20px 6px 8px; transition: color 0.15s 0.05s; }
+[data-night] #top { transition-delay: 0.3s; }
+#top:empty { display: none; }
+#top h1 { flex: 1; min-width: 0; padding-top: 8px; font-size: 44px; overflow-wrap: anywhere; }
 #top small { padding: 14px 0 0 10px; }
 .back { display: grid; place-items: center; width: 44px; height: 48px; flex: none; }
 .back svg { width: 30px; height: 30px; }
 
-/* A huge, pale word behind the page, cut off by its edge. During a set it is the number of reps. */
-#back { position: absolute; z-index: -1; left: -0.05em; bottom: 0.1em; color: color-mix(in srgb, var(--ink) 5%, var(--page)); font-size: 230px; line-height: 0.75; white-space: nowrap; pointer-events: none; user-select: none; }
-[data-screen=train] #back { bottom: auto; left: 14px; color: var(--line); font-size: 168px; line-height: 0.8; }
-[data-screen=train] #back small { position: absolute; left: calc(100% + 24px); top: 2px; color: var(--quiet); font-size: 20px; }
+/* Giant letters behind the body. In a workout they are the number of reps, and on a page without a body a faint word at the bottom. */
+#back { position: absolute; z-index: -1; left: 12px; right: 12px; pointer-events: none; }
+#back :is(h1, p) { line-height: 0.78; letter-spacing: -0.02em; text-align-last: right; text-wrap: balance; }
+:not(:lang(en)) #back :is(h1, p) { line-height: 1; }
+#back p { margin-right: 0.06em; color: var(--line); }
+/* The browser slants these letters itself, and leaves the slant and the hooks of Telugu and Kannada out of their width */
+:not(:lang(en)) #back :is(h1, p) { margin-right: 0.12em; }
+:is(:lang(te), :lang(kn)) #back :is(h1, p) { margin-right: 0.35em; }
+[data-dark] #back h1 { color: var(--neon); }
+[data-bare] #back { left: -0.05em; right: auto; bottom: 0.1em; color: #1a1f1b; font-size: 230px; line-height: 0.75; white-space: nowrap; }
+[data-screen=train] #back { right: auto; color: var(--line); font-size: 270px; line-height: 0.76; letter-spacing: -0.03em; }
+[data-screen=train] #back small { position: absolute; left: calc(100% + 16px); top: 4px; color: var(--quiet); font-size: 18px; white-space: nowrap; }
+[data-screen=train] #back i { font-size: 0.66em; vertical-align: top; }
 [data-night] #back { color: var(--neon); }
 
 #stage { position: relative; flex: 1; min-height: 0; }
@@ -49,13 +71,13 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20
 #labels div { transition: opacity 0.2s; animation: appear 0.3s; }
 #labels svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1; }
 #labels circle { fill: var(--ink); stroke: none; }
-#labels p { position: absolute; max-width: 104px; font-size: 16px; line-height: 1.05; paint-order: stroke; -webkit-text-stroke: 4px var(--page); }
-#labels i { display: block; font-size: 14px; }
+#labels p { position: absolute; max-width: 112px; font-size: 14px; line-height: 1.15; }
+#labels i { display: block; font-size: 13px; }
 @keyframes appear { from { opacity: 0; } }
-#turn { position: absolute; left: 12px; bottom: 8px; width: 44px; min-height: 44px; padding: 0; background: none; }
+#turn { position: absolute; left: 12px; bottom: 34px; width: 44px; min-height: 44px; padding: 0; background: none; }
+#stage:not(:has(#strain[hidden])) #turn { bottom: 4px; }
 #turn::before { display: none; }
 #tag { position: absolute; left: 20px; right: 20px; top: 4px; font-size: 32px; pointer-events: none; }
-#tag small { display: block; margin-top: 6px; }
 
 #photo { overflow: hidden; }
 #photo.fade { opacity: 0; transition: opacity 0.35s; }
@@ -66,20 +88,21 @@ nav.sr:focus-within { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 20
 .building :is(#strain, #turn, #labels) { visibility: hidden; }
 
 /* How far the main muscle is stretched or squeezed */
-#strain { position: absolute; left: 68px; right: 24px; bottom: 10px; }
-.track { display: block; position: relative; height: 10px; margin-bottom: 2px; transform: skewX(-14deg); border: 1.5px solid var(--ink); background: linear-gradient(90deg, var(--neon), var(--hot)); }
-.track i { position: absolute; top: -6px; width: 5px; height: 19px; margin-left: -2px; background: var(--ink); }
-.ends { display: flex; justify-content: space-between; font: italic 15px/1.2 var(--book); }
+#strain { position: absolute; left: 68px; right: 24px; bottom: 8px; }
+.track { display: block; position: relative; height: 10px; margin-bottom: 3px; transform: skewX(-14deg); border: 1.5px solid var(--ink); background: linear-gradient(90deg, var(--neon), var(--hot)); }
+.track i { position: absolute; top: -6px; width: 5px; height: 19px; margin-left: -2px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--page); }
+.ends { display: flex; justify-content: space-between; font: italic 500 13px/1.2 var(--text); }
 
-#panel { position: relative; z-index: 1; flex: none; max-height: 50%; padding: 12px 20px 20px; overflow: hidden auto; }
-#stage[hidden] + #panel { flex: 1; max-height: none; }
-.fresh #panel > *, .fresh #top h1 { animation: page 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+#panel { position: relative; z-index: 1; flex: none; max-height: 50%; padding: 12px 20px 20px; overflow: hidden auto; scrollbar-width: none; }
+/* The first words stay clear of the waves */
+[data-bare] #panel { flex: 1; max-height: none; padding-top: 52px; }
+.fresh #panel > *, .fresh #top h1, .fresh #back h1 { animation: page 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .fresh #panel > :nth-child(2) { animation-delay: 0.04s; }
 .fresh #panel > :nth-child(n + 3) { animation-delay: 0.08s; }
 @keyframes page { from { opacity: 0; transform: translateX(28px); } }
 
 /* Buttons are words. The main one is highlighted and runs off the right edge of the page. */
-button, .button { display: grid; place-content: center start; position: relative; width: 100%; min-height: 54px; padding: 10px 0; border: 0; background: none; color: var(--ink); font-size: 24px; text-align: left; cursor: pointer; }
+button, .button { display: grid; place-content: center start; position: relative; width: 100%; min-height: 54px; padding: 10px 0; border: 0; background: none; color: var(--ink); font-size: 23px; text-align: left; cursor: pointer; }
 .button.file { cursor: pointer; }
 button:not(.main, .plain, #turn), .button:not(.main) { text-decoration: underline 2px; text-underline-offset: 7px; }
 .main { padding: 10px 0 10px 18px; color: var(--black); font-size: 30px; }
@@ -94,7 +117,8 @@ button.ready::before { animation: ready 0.8s infinite alternate; }
 .file input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .file:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
 .note { color: var(--quiet); }
-.note + .pair, .list + .pair { margin-top: 12px; }
+.note + .file, .note + .pair, .list + .pair { margin-top: 12px; }
+.pair:has(.file) { grid-template-columns: auto auto; }
 
 /* Choices in a row that scrolls sideways */
 .moves { display: flex; scrollbar-width: none; gap: 20px; margin: 0 -20px 10px; padding: 2px 20px; overflow-x: auto; }
@@ -106,16 +130,16 @@ button.ready::before { animation: ready 0.8s infinite alternate; }
 .list { padding: 0; margin-bottom: 14px; list-style: none; }
 .list li { border-top: 1px solid var(--line); }
 .list li:first-child { border: 0; }
-.list li > a, .list li:not(:has(a)), .pick span { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 12px; padding: 13px 0 11px; }
-.list b, .pick b { font-size: 24px; }
+.list li > a, .list li:not(:has(a)), .pick span { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 13px 0 12px; }
+.list b, .pick b { font-size: 24px; overflow-wrap: anywhere; }
 .list small, .pick small { grid-column: 1; color: var(--quiet); }
-:not(:lang(en)) > * > :is(.list, .pick) small { font-size: 15px; }
-.fig { grid-area: 1 / 2 / span 2; color: var(--quiet); font: italic 16px/1 var(--book); white-space: nowrap; }
-em { display: inline-block; margin: 0 9px 0 5px; padding: 1px 3px; font-size: 15px; }
+:not(:lang(en)) > * > :is(.list, .pick) small { font-size: 14px; }
+.fig { grid-area: 1 / 2 / span 2; color: var(--quiet); font: italic 500 14px/1 var(--text); white-space: nowrap; }
+em { display: inline-block; margin: 0 9px 0 5px; padding: 1px 3px; font-size: 14px; }
 [data-screen=start] .list b { font-size: 34px; }
-.cues { padding-left: 26px; margin-bottom: 12px; font-size: 20px; line-height: 1.25; }
-.cues li { padding: 4px 0 4px 2px; }
-.cues li::marker { font-style: italic; }
+.cues { padding-left: 24px; margin-bottom: 12px; font-size: 17px; line-height: 1.3; }
+.cues li { padding: 4px 0 4px 4px; }
+.cues li::marker { color: var(--neon); font: italic 900 20px/1 var(--loud); }
 
 /* How much of a muscle's drawing is inked in. --was is where it stood before today's workout. */
 .bar { display: block; position: relative; height: 12px; transform: skewX(-14deg); border: 1.5px solid var(--ink); background: linear-gradient(var(--ink), var(--ink)) no-repeat 0 / calc(var(--was) * 100%) 100%; }
@@ -125,8 +149,8 @@ em { display: inline-block; margin: 0 9px 0 5px; padding: 1px 3px; font-size: 15
 .quests .mark { justify-self: start; margin-left: 5px; padding: 2px 5px; }
 .quests .bar { grid-column: 1 / 3; margin-top: 4px; height: 9px; }
 
-.today { display: grid; justify-items: start; gap: 6px; }
-.today .mark { margin-left: 8px; padding: 6px 0; font-size: 44px; }
+.today { display: grid; justify-items: start; gap: 8px; }
+.today .mark { margin-left: 8px; padding: 6px 0; font-size: 46px; }
 .today .mark::before { inset: 0 -14px 0 -8px; }
 
 .steps { display: flex; flex: 1; gap: 5px; padding: 22px 30px 0 8px; }
@@ -137,9 +161,9 @@ legend { margin-bottom: 12px; font-size: 28px; }
 .chip { display: inline-block; position: relative; margin: 0 16px 10px 6px; }
 .chip input, .pick input { position: absolute; z-index: 1; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .chip span { display: grid; position: relative; z-index: 0; place-content: center; min-width: 48px; min-height: 44px; padding: 9px 12px; font-size: 22px; text-align: center; }
-.chip span::before { content: ""; position: absolute; z-index: -1; inset: 0; transform: skewX(-14deg); border: 1.5px solid var(--ink); }
+.chip span::before { content: ""; position: absolute; z-index: -1; inset: 0; transform: skewX(-14deg); border: 1.5px solid var(--ink); background: var(--page); }
 .chip input:checked + span { color: var(--black); }
-.chip input:checked + span::before { background: var(--mark); }
+.chip input:checked + span::before { border-color: var(--mark); background: var(--mark); }
 .chip input:focus-visible + span, .pick input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 [lang]:is(.chip span, .moves button) { line-height: 1.2; }
 .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0 8px; }
@@ -151,7 +175,7 @@ legend { margin-bottom: 12px; font-size: 28px; }
 #kit .chip span { min-height: 40px; padding: 7px 10px; font-size: 18px; }
 .tiles + .note { min-height: 2.8em; }
 
-input:not([type]), input[name=name], input[name=q] { width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: 22px/1.3 var(--book); }
+input:not([type]), input[name=name], input[name=q] { width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: 500 20px/1.3 var(--text); }
 input::placeholder { color: var(--quiet); font-style: italic; opacity: 1; }
 input:focus-visible { outline: 0; border-bottom: 4px solid var(--ink); }
 .create > label { display: block; margin-bottom: 14px; }
@@ -161,80 +185,75 @@ summary::after { content: "+"; float: right; }
 details[open] summary::after { content: "−"; }
 .pick { display: block; position: relative; padding-left: 40px; }
 .pick span::before { content: ""; position: absolute; left: 6px; top: 50%; width: 20px; height: 20px; margin-top: -11px; transform: skewX(-14deg); border: 1.5px solid var(--ink); }
-.pick input:checked + span::before { background: var(--ink); box-shadow: inset 0 0 0 3px var(--mark); }
-/* The shadow is paper, so nothing shows below the button while the page scrolls under it */
+.pick input:checked + span::before { border-color: var(--mark); background: var(--mark); box-shadow: inset 0 0 0 3px var(--page); }
+/* The shadow hides what scrolls past below the button */
 .create .main, [data-screen=welcome] #panel > .main { position: sticky; bottom: 0; box-shadow: 0 24px var(--page); }
 .error { min-height: 1.4em; font-style: italic; }
 
-/* Coach's questions: a black slip of paper, cut at a slant */
-dialog { width: min(480px, 100%); max-width: none; margin: auto auto 0; padding: 52px 20px 24px; overflow: hidden auto; border: 0; background: var(--black); color: var(--paper); clip-path: polygon(0 34px, 100% 0, 100% 100%, 0 100%); --ink: var(--paper); --quiet: #a3ada4; }
-dialog::backdrop { background: rgb(11 13 11 / 0.45); }
+/* Coach's questions: a slip of paper with a neon edge, cut at a slant */
+dialog { width: min(480px, 100%); max-width: none; margin: auto auto 0; padding: 56px 20px 24px; overflow: hidden auto; border: 0; background: var(--page); color: var(--ink); clip-path: polygon(0 34px, 100% 0, 100% 100%, 0 100%); }
+dialog::before { content: ""; position: absolute; inset: 0 0 auto; height: 42px; background: var(--neon); clip-path: polygon(0 34px, 100% 0, 100% 8px, 0 42px); }
+dialog::backdrop { background: rgb(11 13 11 / 0.6); }
+@media (min-width: 600px) { dialog { margin-bottom: max(0px, 50dvh - 500px); } }
 dialog h2 { margin-bottom: 14px; font-size: 32px; }
 .chips { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-bottom: 10px; }
 .chips button { width: auto; min-height: 44px; font-size: 20px; }
-.answer { min-height: 1.4em; margin: 14px 0; font-size: 20px; }
+.answer { min-height: 1.4em; margin: 14px 0; font-size: 17px; }
 
 /* Setup */
 [data-screen=welcome] #turn, [data-screen=ready] #turn { display: none; }
 [data-screen=welcome] #panel { max-height: 62%; }
 [data-screen=welcome] .note { margin: 6px 0 12px; }
-.cover { white-space: nowrap; }
 h2 { font-size: 34px; }
 
-/* Home: the body stands left of the menu. */
+/* Home and the end of a workout: the body fills the page, with the words on the right */
 :is([data-screen=home], [data-screen=done]) #stage { position: absolute; inset: 0; }
-:is([data-screen=home], [data-screen=done]) :is(#view, #labels) { left: -30%; width: 130%; }
+:is([data-screen=home], [data-screen=done]) #view { left: -22%; width: 122%; }
 [data-screen=home] #view { cursor: pointer; }
 :is([data-screen=home], [data-screen=done]) #panel { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; max-height: none; min-height: 0; overflow: visible; pointer-events: none; }
 :is([data-screen=home], [data-screen=done]) #panel > * { pointer-events: auto; }
 [data-screen=home] #top { justify-content: space-between; padding: 14px 20px 0; pointer-events: none; }
-.date, .streak { display: flex; align-items: center; gap: 7px; min-height: 44px; font: italic 17px/1.05 var(--book); }
+.date, .streak { display: flex; align-items: center; gap: 7px; min-height: 44px; font: italic 500 15px/1.15 var(--text); }
 .date b, .streak b { font-size: 50px; line-height: 0.85; }
 .streak { max-width: 62%; text-align: right; }
 .streak b { padding: 2px 4px; }
-.menu { position: absolute; right: 0; top: 0; width: 54%; transition: opacity 0.2s; }
-.menu a { display: flex; align-items: center; min-height: 52px; margin-left: calc(var(--i) * -10px + 50px); padding: 2px 0; font-size: 42px; white-space: nowrap; paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
-.menu a.main { min-height: 82px; margin-bottom: 6px; padding-left: 16px; -webkit-text-stroke: 0; }
-.menu a.main::before { inset: 6px -30px 6px 0; }
-.menu em { margin: 0 0 0 7px; font-size: 13px; -webkit-text-stroke: 0; }
-:not(:lang(en)) > .menu { width: 58%; }
-[data-screen=home] .today { gap: 4px; transition: opacity 0.15s; paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
-[data-screen=home] .today h1 { max-width: 100%; font-size: 92px; line-height: 0.82; text-wrap: balance; }
-[data-screen=home] .today small { font-size: 20px; }
-[data-screen=home] #tag { top: auto; bottom: 20px; font-size: 92px; line-height: 0.82; paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
-[data-screen=home] #tag small { font-size: 20px; }
-[data-screen=home]:not(:lang(en)) :is(.today h1, #tag) { line-height: 1.1; }
-/* Malayalam letters stack below the line */
-[data-screen=home]:lang(ml) .today h1 { margin-bottom: 0.14em; }
-:not(:lang(en)) > :is(.date, .streak) { font-size: 15px; }
+.menu { position: relative; align-self: flex-end; margin: 0 -20px 8px 0; text-align: right; transition: opacity 0.2s; }
+.menu a { display: flex; align-items: center; justify-content: flex-end; min-height: 47px; padding-right: 20px; font-size: 40px; white-space: nowrap; paint-order: stroke; -webkit-text-stroke: 7px var(--page); }
+.menu a.main { min-height: 80px; padding-left: 24px; -webkit-text-stroke: 0; }
+.menu a.main::before { inset: 5px -30px 5px 0; }
+/* Telugu puts small letters under the big ones */
+:lang(te) .menu a.main { margin-bottom: 10px; padding-block: 4px 14px; }
+:lang(te) .menu a.main::before { bottom: -6px; }
+.menu em { margin: 0 9px 0 0; font-size: 14px; }
+[data-screen=home] .today { gap: 2px; align-content: end; min-height: 48px; transition: opacity 0.15s; }
+[data-screen=home] #tag { top: auto; bottom: 20px; color: var(--paper); paint-order: stroke; -webkit-text-stroke: 5px var(--black); }
+:not(:lang(en)) > :is(.date, .streak) { font-size: 14px; }
 :is([data-screen=home], [data-screen=done]) #turn { display: none; }
-[data-screen=home] #labels p { max-width: 80px; }
-.exploring :is(.today, #labels) { opacity: 0; }
+.exploring .today { opacity: 0; }
 .exploring .menu { opacity: 0.12; }
 .fresh .menu a { animation: page 0.4s calc(var(--i) * 0.035s) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* The legs go down into the water instead of ending at the edge of the picture */
+:is([data-screen=welcome], [data-screen=muscle]) #view { mask-image: linear-gradient(transparent, #000 40px calc(100% - 40px), transparent); }
 
 /* A set: only the number, one line from the coach and the way out */
-.cue { min-height: 2.6em; margin: 6px 0 12px; font-size: 20px; line-height: 1.3; }
-.cue strong { font-weight: 400; font-style: italic; }
-[data-night] .cue strong { color: var(--neon); }
-[data-night] .cue.strict strong { color: var(--hot); }
-.set { font-size: 24px; }
+.cue { min-height: 2.8em; margin: 6px 0 12px; font-size: 17px; line-height: 1.35; }
+.cue strong { font-weight: 500; font-style: italic; color: var(--neon); }
+.cue.strict strong { color: var(--hot); }
+.set { font-size: 25px; }
 .did { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .did span { flex: 1; font-style: italic; }
 .did b { min-width: 76px; white-space: nowrap; font-size: 24px; text-align: center; }
 .did button { place-content: center; width: 46px; min-height: 46px; font-size: 30px; text-decoration: none !important; }
 .did.pace button { width: auto; padding: 0 8px; font-size: 19px; text-decoration: underline 1px !important; }
 
-/* The end: today's page of the book, with the drawing one step further */
+/* The end: today's muscles on the body, with every drawing one step further */
 [data-screen=done] #stage { pointer-events: none; }
-[data-screen=done] .quests { position: absolute; right: 20px; top: 0; width: 38%; margin: 0; }
-[data-screen=done] .quests li { border: 0; padding: 0 0 18px; }
+[data-screen=done] .quests { align-self: flex-end; width: 42%; margin: 0; }
+[data-screen=done] .quests li { border: 0; padding: 0 0 14px; }
 [data-screen=done] .quests small { grid-area: auto; color: var(--ink); }
-[data-screen=done] .quests b { font-size: 28px; paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
-[data-screen=done] .quests .mark { -webkit-text-stroke: 0; }
-[data-screen=done] .quests small { paint-order: stroke; -webkit-text-stroke: 4px var(--page); }
-[data-screen=done] .note { max-width: 100%; margin-bottom: 4px; color: var(--ink); font-style: italic; paint-order: stroke; -webkit-text-stroke: 5px var(--page); }
-@media (max-height: 720px) { [data-screen=done] .quests li { padding-bottom: 7px; } [data-screen=done] .quests b { font-size: 24px; } }
+[data-screen=done] .quests b { font-size: 28px; }
+[data-screen=done] .note { max-width: 100%; margin-bottom: 4px; color: var(--ink); font-style: italic; }
+@media (max-height: 720px) { [data-screen=done] .quests li { padding-bottom: 7px; } [data-screen=done] .quests li:nth-child(n + 5) { display: none; } [data-screen=done] .quests b { font-size: 24px; } }
 .level { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
 .level .bar { flex: 1; }
 

@@ -1,7 +1,7 @@
 // Turns a photo into the 3D machine: the picture breaks into dots of ink that fly onto the machine's surface,
 // then the machine and the figure appear from the floor up.
 import * as THREE from "three";
-import { ink } from "./ink.js";
+import { GLSL, ink } from "./ink.js";
 
 const FLY = 2.8, RISE = 1.1;
 
@@ -21,13 +21,11 @@ void main() {
   gl_PointSize = mix(cell, max(cell * .32, 1.5), smoothstep(0., .35, k));
 }`;
 const FRAG = /* glsl */ `
-precision highp float;
-uniform vec3 cInk;
+${GLSL}
 uniform float t;
 in vec3 vTint;
 in float vK;
-out vec4 color;
-void main() { color = vec4(mix(vTint, cInk, smoothstep(.35, .85, vK)), 1. - smoothstep(.86, 1., t)); }`;
+void main() { color = vec4(mix(vTint, under() ? cPaper : cInk, smoothstep(.35, .85, vK)), 1. - smoothstep(.86, 1., t)); }`;
 
 // Random points spread evenly over the equipment
 function surface(group, count) {
@@ -89,7 +87,7 @@ export function morph(stage, photo, done) {
     g.setAttribute("delay", new THREE.BufferAttribute(delay, 1));
     points = new THREE.Points(g, new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, glslVersion: THREE.GLSL3, transparent: true, depthWrite: false,
-      uniforms: { t: { value: 0 }, cell: { value: Math.ceil(cell * renderer.getPixelRatio()) + 1 }, cInk: ink.cInk },
+      uniforms: { ...ink, t: { value: 0 }, cell: { value: Math.ceil(cell * renderer.getPixelRatio()) + 1 } },
     }));
     points.frustumCulled = false;
     scene.add(points);

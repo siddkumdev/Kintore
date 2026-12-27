@@ -2,10 +2,11 @@ import { LIST, BY_ID, KIT, AREAS, ROUTINES, WEEKS, REST, aim, paceOf, areasOf, a
 import { LANGUAGES, setLanguage, t } from "./lang.js";
 import { speak, hush, talking } from "./voice.js";
 import { COACH, coachMoment } from "./coach.js";
-import { BACK, FRONT, Stage } from "./stage.js";
+import { BACK, FLEX, FRONT, Stage } from "./stage.js";
 import { ink } from "./ink.js";
 import { Labels, LATIN, latinOf } from "./labels.js";
 import { morph } from "./morph.js";
+import { paint } from "./sea.js";
 
 const $ = (q) => document.querySelector(q);
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -34,6 +35,15 @@ const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</sv
 
 const stage = new Stage($("#view")), labels = new Labels(stage, $("#labels"));
 if (location.hash === "#debug") window.stage = stage;
+
+// Light or dark: what they picked in Settings, or else what their phone uses
+const phone = matchMedia("(prefers-color-scheme: dark)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+const dark = () => (state.theme ? state.theme === "dark" : phone.matches);
+function shade() {
+  document.documentElement.toggleAttribute("data-dark", dark());
+  $("[name=theme-color]").content = dark() || "night" in document.body.dataset ? "#0b0d0b" : "#f1f5ee";
+}
+phone.onchange = shade;
 
 const go = (path) => { location.hash = `#/${path}`; };
 const link = (path, body, cls = "") => `<a href="#/${path}" class="${cls}">${body}</a>`;
@@ -119,7 +129,8 @@ const SCREENS = {
     if (state.profile) return go("");
     const open = QUESTIONS.findIndex((q) => !(q.key in setup)), step = Math.min(+arg || 0, open < 0 ? QUESTIONS.length : open + 1);
     if (!step) {
-      figure(null, WHOLE);
+      // Lower than usual, so the head stays below the name
+      figure(null, { ...WHOLE, dist: 4.3, look: [0, 1.08, 0] });
       lightUp(TOUR, 350);
       const pick = (code) => async () => {
         state.language = code;
@@ -129,7 +140,7 @@ const SCREENS = {
         $(".moves [aria-pressed=true]")?.focus();
       };
       return {
-        top: '<h1 class="cover">Kintore</h1>',
+        big: "<h1>Kintore</h1>",
         panel: html`<h2>${t("Learn a new move every day")}</h2><p class="note">${t("Five quick questions, then your coach is ready.")}</p>
           <div class="moves" role="group" aria-label="${t("Language")}">${Object.entries(LANGUAGES).map(([k, n]) => `<button data-do="${k}" lang="${k}" aria-pressed="${state.language === k}">${n}</button>`).join("")}</div>
           ${link("welcome/1", t("Get started"), "button main")}`,
@@ -140,7 +151,7 @@ const SCREENS = {
     if (done) q.show(setup[q.key]);
     else figure(null, WHOLE);
     return {
-      top: html`${link(`welcome/${step - 1}`, `${icon("back")}<span class="sr">${t("Go back")}</span>`, "back")}<span class="steps" role="img" aria-label="${t("Question {n} of {of}", { n: step, of: QUESTIONS.length })}">${QUESTIONS.map((_, i) => `<i class="${i < step ? "on" : ""}"></i>`).join("")}</span>`,
+      big: `<p aria-hidden="true">${step}</p>`, top: html`${link(`welcome/${step - 1}`, `${icon("back")}<span class="sr">${t("Go back")}</span>`, "back")}<span class="steps" role="img" aria-label="${t("Question {n} of {of}", { n: step, of: QUESTIONS.length })}">${QUESTIONS.map((_, i) => `<i class="${i < step ? "on" : ""}"></i>`).join("")}</span>`,
       panel: html`<fieldset class="tiles"><legend>${t(q.ask)}</legend>${choices(q, setup[q.key])}</fieldset>${q.key === "place" ? kitPicks(fit(setup)) : ""}
         <p class="note" role="status">${done ? q.note(setup[q.key]) : ""}</p><button class="main" data-do="next" ${done ? "" : "disabled"}>${t("Next")}</button>`,
       change: (e) => {
@@ -188,16 +199,17 @@ const SCREENS = {
     figure(null, { yaw: yaw + 16, tilt: -4 }, lit[0]);
     stage.draw(inkLevels());
     target = lit.flatMap((a) => AREAS[a]);
-    explore(null);
+    stage.light(litMuscles(), target);
     document.body.style.setProperty("--mark", mood === "risk" ? "var(--hot)" : "var(--neon)");
-    const when = Object.fromEntries(new Intl.DateTimeFormat(`${document.documentElement.lang}-u-nu-latn`, { weekday: "short", day: "numeric", month: "short" }).formatToParts(new Date()).map((d) => [d.type, d.value]));
+    // Chrome has no month names for Punjabi and writes "M12"
+    const when = Object.fromEntries(new Intl.DateTimeFormat(state.language === "pa" ? "en" : `${document.documentElement.lang}-u-nu-latn`, { weekday: "short", day: "numeric", month: "short" }).formatToParts(new Date()).map((d) => [d.type, d.value]));
     const menu = [[`mode/${next}`, "Start"], ["learn", "Learn"], ["scan", "Scan"], ["create", "Create"], ["profile", "Profile"], ["settings", "Settings"]];
     return {
       top: html`<p class="date"><b>${when.day}</b><span>${when.month}<br>${when.weekday}</span></p><p class="streak">${n ? `<span>${t(n === 1 ? "day streak" : "days in a row")}</span><b class="${mood === "risk" ? "mark" : ""}">${n}</b>` : t("Start a streak today")}</p>`,
-      panel: html`${link(learnFirst ? (move ? `learn/${move.id}` : "learn") : `mode/${next}`, `${lead ? `<small>${lead}</small>` : ""}<h1>${say}</h1><small>${more}</small>`, "today")}
-        <nav class="sr" aria-label="${t("Muscles")}">${Object.keys(AREAS).map((a) => link(`muscle/${a}`, t(AREA_NAMES[a]))).join("")}</nav>
-        <nav class="menu">${menu.map(([path, word], i) => `<a href="#/${path}" style="--i:${i}" class="${i === (learnFirst ? 1 : 0) ? "main" : ""}"><span>${t(word)}</span>${i === 1 && move && !learnFirst ? `<em>${t("New")}</em>` : ""}</a>`).join("")}</nav>`,
-      labels: [{ text: `${t(AREA_NAMES[lit[0]])}<i>${LATIN[lit[0]]}</i>`, has: (part) => areaOf(part.group) === lit[0] }], side: "left",
+      big: `<h1>${say}</h1>`,
+      panel: html`<nav class="sr" aria-label="${t("Muscles")}">${Object.keys(AREAS).map((a) => link(`muscle/${a}`, t(AREA_NAMES[a]))).join("")}</nav>
+        <nav class="menu">${menu.map(([path, word], i) => `<a href="#/${path}" style="--i:${i}" class="${i === (learnFirst ? 1 : 0) ? "main" : ""}">${i === 1 && move && !learnFirst ? `<em>${t("New")}</em>` : ""}<span>${t(word)}</span></a>`).join("")}</nav>
+        ${link(learnFirst ? (move ? `learn/${move.id}` : "learn") : `mode/${next}`, `${lead ? `<small>${lead}</small>` : ""}<span class="sr">${say}</span><small>${more}</small>`, "today")}`,
     };
   },
 
@@ -229,7 +241,7 @@ const SCREENS = {
     }
     figure(x);
     return {
-      top: heading(t(x.name), `muscle/${areaOf(x.group)}`),
+      top: heading(t(x.name), `muscle/${areaOf(x.group)}`), big: `<p aria-hidden="true">${t(AREA_NAMES[areaOf(x.group)])}</p>`,
       panel: html`<p class="note">${fig(x)}. ${t(x.gear)}</p><ol class="cues">${x.cues.map((c) => `<li>${t(c)}</li>`).join("")}</ol>
         <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button data-do="learned" class="main">${t(isNew(id) ? "Got it" : "Done")}</button></div>`,
       labels: working(x),
@@ -250,7 +262,7 @@ const SCREENS = {
       photo = null;
       figure(null, { yaw: 14, tilt: 4, dist: 4.5, look: [0, 0.93, 0] });
       return {
-        top: heading(t("Scan a machine")),
+        top: heading(t("Scan a machine")), big: `<p aria-hidden="true">${t("Scan")}</p>`,
         panel: html`<p class="note" role="status">${t("Take a photo of one machine and see how to use it.")}</p>${file("Take a photo", true)}<div class="pair">${file("Choose a photo")}${link("scan/list", t("Pick it by name"), "button")}</div>`,
         change: (e) => e.target.matches("[data-photo]") && e.target.files[0] && scan(e.target.files[0]),
       };
@@ -264,7 +276,7 @@ const SCREENS = {
     figure(x);
     const box = $("#photo"), from = photo && box.querySelector("canvas");
     photo = null;
-    if (stage.info && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (stage.info && !still.matches) {
       const wrap = $("#stage").classList;
       wrap.add("building");
       const run = () => {
@@ -355,7 +367,7 @@ const SCREENS = {
     const opener = run.set > 1 && run.set === d.sets ? "lastSet" : !run.at && run.set === 1 && "hello";
     tell(opener && line(opener), run.set === 1 && t(x.name), opener !== "lastSet" && `${t("Set")} ${run.set}`, nudge, cue);
     return {
-      top, back: `${a.goal}<small>${t(a.secs ? "{n} sec" : "{n} reps", { n: "" })}</small>`, labels: working(x),
+      top, back: `${digits(a.goal)}<small>${t(a.secs ? "{n} sec" : "{n} reps", { n: "" })}</small>`, labels: working(x),
       panel: html`<b class="set">${set}</b><p class="cue" aria-live="polite">${(run.cue = `${nudge ? `<strong>${nudge}</strong><br>` : ""}${cue}`)}</p>
         <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="go">${t("Start set")}</button></div>`,
       do: { ask: () => ask(x), go: () => {
@@ -373,7 +385,8 @@ const SCREENS = {
     const areas = Object.keys(AREAS).filter((a) => gain(a) >= 1).sort((a, b) => gain(b) - gain(a)), today = [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))];
     const [yaw] = LOOK[today[0]];
     run = null;
-    figure(null, { yaw: yaw + 16, tilt: -4 }, today[0]);
+    figure(null, { yaw: yaw + 8, tilt: -4 });
+    stage.stance = FLEX;
     stage.light(Object.fromEntries(today.flatMap((a) => AREAS[a].map((g) => [g, 1]))));
     stage.draw(inkLevels(before), 0.1);
     // The new ink runs in once the page is out of the water
@@ -381,7 +394,7 @@ const SCREENS = {
     const bye = COACH.finish[state.plates % COACH.finish.length];
     if (count && state.voiceOn) speak(t(bye), `${state.language}-IN`);
     return {
-      top: html`<h1>${esc(routine.name)}</h1>`,
+      big: `<h1>${esc(routine.name)}</h1>`,
       panel: html`<ul class="list quests">${areas.slice(0, 5).map((a) => `<li>${quest(a)}${inkBar(a, drawn(before[a]))}<small>${percent(a)}</small></li>`).join("")}</ul>
         <p class="note">${t(bye)} ${t("Exercises finished: {n}. New to you: {m}.", { n: count, m: fresh })} <span id="beaten">${beaten()}</span></p>${didRow(t("Your last set"))}<a href="#/" class="button main">${t("See my body")}</a>`,
       do: { less: () => fixCount(-1), plus: () => fixCount(1) },
@@ -436,9 +449,15 @@ const SCREENS = {
   settings() {
     return {
       figure: false, top: heading(t("Settings")),
-      panel: html`<fieldset><legend>${t("Language")}</legend>${Object.entries(LANGUAGES).map(([k, n]) => `<label class="chip"><input type="radio" name="language" value="${k}" ${state.language === k ? "checked" : ""}><span lang="${k}">${n}</span></label>`).join("")}</fieldset>
-        <p class="note">${t("The voice coach uses this language too.")}</p>`,
-      change: async (e) => { state.language = e.target.value; save(); await setLanguage(state.language); render(); },
+      panel: html`<fieldset><legend>${t("Language")}</legend>${Object.entries(LANGUAGES).map(([k, n]) => `<label class="chip"><input type="radio" name="language" value="${k}" ${state.language === k ? "checked" : ""}><span lang="${k}">${n}</span></label>`).join("")}<p class="note">${t("The voice coach uses this language too.")}</p></fieldset>
+        <fieldset><legend>${t("Light or dark")}</legend>${[["", "Same as phone"], ["light", "Light"], ["dark", "Dark"]].map(([k, n]) => `<label class="chip"><input type="radio" name="theme" value="${k}" ${(state.theme ?? "") === k ? "checked" : ""}><span>${t(n)}</span></label>`).join("")}</fieldset>`,
+      change: async (e) => {
+        state[e.target.name] = e.target.value;
+        save();
+        if (e.target.name === "theme") return shade();
+        await setLanguage(state.language);
+        render();
+      },
     };
   },
 };
@@ -469,43 +488,67 @@ let wave = 0, target = [];
 
 // The biggest type that fits. Words differ a lot in length between languages.
 function fitText(el, max, high, min = 18) {
-  let size = max;
+  el.style.fontSize = `${max}px`;
+  let size = Math.min(max, Math.ceil(max * el.clientWidth / el.scrollWidth));
   do el.style.fontSize = `${size}px`; while ((el.scrollWidth > el.clientWidth || el.offsetHeight > high) && (size -= 2) >= min);
+  return size;
+}
+// Where the water stands and where the giant letters must end, both in pixels from the top of the page, and how deep the waves reach
+let shore = innerHeight, lettersEnd = 0, reach = 13;
+function giant(words) {
+  const box = $("#back");
+  box.innerHTML = words;
+  const el = box.firstChild, high = lettersEnd - box.offsetTop;
+  let size = fitText(el, 300, high);
+  // The body hides the lower lines, so long ones get smaller letters instead of a fourth line
+  while (el.offsetHeight > 3.5 * parseFloat(getComputedStyle(el).lineHeight) && size > 40) size = fitText(el, size - 6, high);
 }
 // Fits the big words, and stands the body between the header and the words at the bottom
 function layout() {
-  const title = $("#top h1"), box = $("#stage"), home = screen === "home";
-  if (title?.className) fitText(title, 130, 130);
-  else if (title) {
+  const title = $("#top h1"), box = $("#stage"), panel = $("#panel"), top = $("#top").offsetHeight, full = ["home", "done"].includes(screen), side = $(screen === "home" ? ".menu" : ".quests");
+  if (title) {
     // One line if it stays big enough to read across a gym, otherwise two
-    fitText(title, 46, 66, 34);
-    if (title.offsetHeight > 66) fitText(title, 38, 100);
+    fitText(title, 44, 60, 32);
+    if (title.offsetHeight > 60) fitText(title, 36, 96);
   }
-  $("#back").style.top = screen === "train" ? `${$("#top").offsetHeight + 18}px` : "";
-  if (!home && screen !== "done") return;
-  const h = box.clientHeight, top = $("#top").offsetHeight, side = $(home ? ".menu" : ".quests");
-  if (home) {
-    fitText($(".today h1"), 92, h * 0.165);
-    for (const a of side.children) {
-      let size = a.className ? 72 : 42;
-      do a.style.fontSize = `${size}px`; while (a.firstChild.offsetWidth > a.clientWidth - 40 && (size -= 2) > 17);
+  $("#back").style.top = "bare" in document.body.dataset ? "" : `${top + 12}px`;
+  $("#back").style.fontSize = screen === "train" ? `${Math.min(270, box.clientHeight * 0.75)}px` : "";
+  shore = panel.offsetTop - ($("#strain").hidden ? 14 : 66);
+  // Not so deep that they run through small text
+  reach = $("#strain").hidden ? 13 : 22;
+  lettersEnd = panel.offsetTop - box.clientHeight * 0.45;
+  if (box.hidden) shore = top + 18;
+  if (full) {
+    if (screen === "home") for (const a of side.children) {
+      // Indian letters reach further up and down
+      let size = (a.className ? 68 : 40) * (state.language === "en" ? 1 : 0.85);
+      do a.style.fontSize = `${size}px`; while (a.lastChild.offsetWidth > box.clientWidth * 0.62 - 44 && (size -= 2) > 17);
     }
+    else for (const b of side.querySelectorAll("b")) {
+      b.style.fontSize = "";
+      fitText(b, parseFloat(getComputedStyle(b).fontSize), 40, 16);
+    }
+    const from = panel.offsetTop + side.offsetTop, foot = panel.offsetTop + $(screen === "home" ? ".today" : ".quests + .note").offsetTop;
+    // Start floats on the water. If Learn is the main word, or at the end of a workout, everything is in it. Without a single rep there are no bars.
+    shore = side.firstElementChild?.className ? from + side.firstElementChild.offsetHeight - 24 : from - 24;
+    lettersEnd = Math.min(from - 8, shore - 20);
+    if (side.firstElementChild) reach = 72;
+    // At home the head may go behind the letters, but raised fists have to stay on the page
+    stage.place(top + 76, foot - 10, screen === "home" ? box.clientWidth / 1.4 : 0, box.clientWidth / 1.08);
   }
-  const foot = $(home ? ".today" : ".quests + .note").offsetTop, end = $("#panel").offsetTop + foot;
-  // The menu hangs in the middle of what's left
-  side.style.top = `${Math.max(0, (foot - side.offsetHeight) * (home ? 0.42 : 0.3))}px`;
-  stage.place(top + 8, end - 14, box.clientWidth / 2.1, box.clientWidth / 1.3);
+  if (actions?.big) giant(actions.big);
 }
 window.addEventListener("resize", layout);
+// The water follows the panel when an answer or a tip makes it taller
+new ResizeObserver(layout).observe($("#panel"));
 document.fonts.ready.then(layout);
 
-// While a finger is on a muscle, its name takes the headline's place and the menu fades
+// While a finger is on a muscle, its name takes the place of the giant letters and the menu fades
 function explore(area) {
-  const tag = $("#tag");
   stage.light(litMuscles(area), area ? [] : target);
   document.body.classList.toggle("exploring", !!area);
-  tag.innerHTML = area ? `${t(AREA_NAMES[area])}<small>${LATIN[area]}. ${percent(area)}</small>` : "";
-  if (area) fitText(tag, 92, 200);
+  $("#tag").innerHTML = area ? `<small>${LATIN[area]}. ${percent(area)}</small>` : "";
+  giant(area ? `<h1>${t(AREA_NAMES[area])}</h1>` : actions.big);
 }
 async function lightUp(steps, every = 650) {
   const mine = ++wave, lit = {};
@@ -522,7 +565,7 @@ async function lightUp(steps, every = 650) {
 
 // The figure builds itself from the floor up
 function rise() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (still.matches) return;
   const { reveal } = stage.uniforms;
   reveal.value = 0;
   stage.morph = {
@@ -538,6 +581,9 @@ function setPace(x, by) {
   $("#pace").textContent = paceText(x);
   save();
 }
+
+// Three giant digits only fit when they are smaller
+const digits = (n) => (n > 99 ? `<i>${n}</i>` : n);
 
 // The set finished last, which people can still correct
 let prev = null;
@@ -603,7 +649,7 @@ function endRest() {
 function startSet() {
   run.on = true;
   stage.clock = 0;
-  $("#count").textContent = 0;
+  $("#count").innerHTML = digits(0);
   $("#of").textContent = `/ ${t(run.aim.secs ? "{n} sec" : "{n} reps", { n: run.aim.goal })}`;
   $("[data-do=next]").textContent = t("Set done");
   navigator.vibrate?.(60);
@@ -616,7 +662,7 @@ function count() {
   if (run.count >= goal) return;
   run.count++;
   const moment = coachMoment(run.count, run.aim), left = goal - run.count;
-  $("#count").textContent = run.count;
+  $("#count").innerHTML = digits(run.count);
   if (won) {
     stage.setGhost(false);
     navigator.vibrate?.([40, 60, 40]);
@@ -735,18 +781,16 @@ function ask(x) {
   box.showModal();
 }
 
-// The page sinks into black water for a set, and comes back up when it's done. The figure is cut by the same waves.
-let water = 0;
+// The water stands below the picture, and rises over the whole page for a set
+let level = innerHeight, roll = 0;
 function swell(dt) {
-  const goal = "night" in document.body.dataset ? 1 : 0, sea = $("#sea"), { innerWidth: w, innerHeight: h } = window;
-  if (water === goal) return;
-  water = matchMedia("(prefers-reduced-motion: reduce)").matches ? goal : Math.min(1, Math.max(0, water + Math.sign(goal - water) * dt / 0.9));
-  const high = 12, close = 0.021, roll = performance.now() / 240, level = (1 - Math.cos(Math.PI * water)) / 2 * (h + 2 * high) - high;
-  const edge = Array.from({ length: Math.ceil(w / 14) + 1 }, (_, i) => `${i * 14}px ${h - level - high * Math.sin(i * 14 * close + roll)}px`);
-  sea.hidden = !water;
-  sea.style.clipPath = water < 1 ? `polygon(${edge.join()}, ${w + 14}px ${h}px, 0 ${h}px)` : "";
-  const box = canvas.getBoundingClientRect(), k = canvas.width / (box.width || 1);
-  ink.sea.value.set(water === 1 ? 1e6 : water ? (level - h + box.bottom) * k : -1e6, high * k, close / k, roll + box.left * close);
+  const sea = $("#sea"), box = canvas.getBoundingClientRect(), page = sea.getBoundingClientRect(), k = canvas.width / (box.width || 1);
+  // Slowly in a workout, and out of the way quickly everywhere else
+  level += (("night" in document.body.dataset ? -140 : shore) - level) * (still.matches ? 1 : Math.min(1, dt * (["train", "done"].includes(screen) ? 4 : 9)));
+  if (!still.matches) roll += dt;
+  paint(sea, { top: level, reach, t: roll, dark: dark() });
+  ink.roll.value = roll;
+  ink.sea.value.set(dark() || level < -60 ? 1e6 : (box.bottom - page.top - level) * k, k, box.left - page.left, level);
 }
 
 let screen, actions, latest = 0, shown = "";
@@ -770,15 +814,15 @@ async function render() {
   shown = location.hash;
   if (name !== "home") document.body.style.removeProperty("--mark");
   document.body.toggleAttribute("data-night", name === "train" && run?.begin > 0);
-  $("[name=theme-color]").content = "night" in document.body.dataset ? "#0b0d0b" : "#f1f5ee";
-  $("#stage").hidden = s.figure === false;
+  shade();
+  $("#stage").hidden = document.body.toggleAttribute("data-bare", s.figure === false);
   if (!s.keepPhoto) $("#photo").hidden = true;
   $("#strain").hidden = !["learn", "train"].includes(name) && !(name === "scan" && stage.exercise);
-  $("#top").innerHTML = s.top;
+  $("#top").innerHTML = s.top ?? "";
   $("#panel").innerHTML = s.panel;
   $("#back").innerHTML = s.back ?? (s.figure === false ? `<span aria-hidden="true">${$("#top h1").innerHTML}</span>` : "");
   stage.room = $("#strain").hidden ? 0 : 44;
-  labels.show(s.labels ?? [], s.side, name === "train" ? $("#back") : null);
+  labels.show(s.labels ?? [], name === "train" ? $("#back") : null);
   $("#panel").scrollTop = 0;
   $("#turn").innerHTML = `${icon("turn")}<span class="sr">${t("Turn around")}</span>`;
   $("#strain .ends").innerHTML = `<span>${t("Stretch")}</span><span>${t("Squeeze")}</span>`;
@@ -829,14 +873,14 @@ function tick(now) {
       const left = Math.ceil((run.restEnd - Date.now()) / 1000);
       if (left <= 0) endRest();
       else {
-        $("#count").textContent = left;
+        $("#count").innerHTML = digits(left);
         if (left <= 10 && !run.warned) { run.warned = true; tell(line("ready")); }
       }
     } else if (run.on) {
       if (run.aim.secs && (run.time += dt) >= run.count + 1) count();
     } else if (run.begin && $("#of")) {
       const left = Math.ceil((run.begin - Date.now()) / 1000);
-      if (left > 0) $("#count").textContent = left;
+      if (left > 0) $("#count").innerHTML = digits(left);
       else startSet();
     }
   }

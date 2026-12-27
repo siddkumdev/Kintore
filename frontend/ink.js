@@ -1,31 +1,36 @@
 // How the 3D things are drawn: ink lines on paper, like an engraving in an old anatomy book.
-// Whatever is under water turns into white lines on black. The app sinks for every set.
+// Equipment turns into white lines on black in the dark and under water. The figure stays white, so it stands out everywhere.
 import * as THREE from "three";
 
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); };
 // Shared by every material, so one change reaches them all. px: metres a pixel covers, one metre from the camera. texel: a pixel in clip space.
 // rise: how much of the equipment is there yet, in metres from the floor.
-// sea: height of the water, height of its waves, how close they are and how far they have moved, all in pixels
+// sea: height of the water in dots, dots per CSS pixel, where the picture starts on the page and how far down the surface is. roll: how long the waves have moved
 export const ink = {
   cPaper: { value: rgb("#f1f5ee") }, cInk: { value: rgb("#0b0d0b") }, cNeon: { value: rgb("#b4ff2b") }, cPeak: { value: rgb("#ff6a2b") },
-  time: { value: 0 }, rise: { value: 99 }, px: { value: 0.001 }, texel: { value: new THREE.Vector2() }, sea: { value: new THREE.Vector4(-99, 0, 0, 0) },
+  time: { value: 0 }, rise: { value: 99 }, px: { value: 0.001 }, texel: { value: new THREE.Vector2() }, sea: { value: new THREE.Vector4(-1e6, 2, 0, 0) }, roll: { value: 0 },
 };
 
 export const GLSL = /* glsl */ `
 precision highp float;
 uniform vec3 cPaper, cInk, cNeon, cPeak;
 uniform vec4 sea;
-uniform float time, px;
+uniform float time, px, roll;
 out vec4 color;
-bool under() { return gl_FragCoord.y < sea.x + sea.y * sin(gl_FragCoord.x * sea.z + sea.w); }
+// The same waves as in sea.js
+bool under() {
+  float x = gl_FragCoord.x / sea.y + sea.z;
+  return gl_FragCoord.y < sea.x - sea.y * (12. * sin(x * .013 + roll * .55 + sea.w * .006) + 6. * sin(x * .029 - roll * .4 + sea.w * .017) + 2.5 * sin(x * .071 + roll * .9));
+}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float waver(float y, float id) { float i = floor(y), f = y - i; return mix(hash(vec2(i, id)), hash(vec2(i + 1., id)), f * f * (3. - 2. * f)); }
+// Which line a place belongs to
+float lineAt(float x, float size, float gap) { return floor(x * exp2(floor(log2(1. / (gap * size)))) * 2. + .5); }
 // How much of a pixel engraved lines cover. x: metres across the lines, y: metres along them, size: metres a pixel covers,
 // gap: pixels between lines, dark: how much of the paper they should cover. Coming closer, new lines grow in between the old ones.
-float engrave(float x, float y, float size, float gap, float dark, out float id) {
+float engrave(float x, float y, float size, float gap, float dark) {
   float want = 1. / (gap * size), k = exp2(floor(log2(want))), grow = want / k - 1.;
-  float v = x * k * 2., blur = max(length(vec2(dFdx(x), dFdy(x))), 1e-7);
-  id = floor(v + .5);
+  float v = x * k * 2., id = lineAt(x, size, gap), blur = max(length(vec2(dFdx(x), dFdy(x))), 1e-7);
   // No line drawn by hand is the same width all along
   float wide = dark / (2. * k * (1. + grow)) * mix(1., grow, mod(id, 2.)) * (.72 + .56 * waver(y * 70., id));
   float line = clamp((wide - abs(v - id) / (2. * k)) / blur + .5, 0., 1.) * smoothstep(.0, .35, wide / blur);
@@ -62,11 +67,11 @@ in vec3 vAt, vNormal, vView;
 void main() {
   if (vHigh > rise) discard;
   bool night = under();
-  float id, light = .5 + .5 * dot(normalize(vNormal), normalize(vec3(-.55, .55, .62)));
+  float light = .5 + .5 * dot(normalize(vNormal), normalize(vec3(-.55, .55, .62)));
   float dark = night ? smoothstep(.25, 1., light) * .5 * (1. - shade * .75) : pow(clamp(1. - smoothstep(.1, .95, light) + shade * .8, 0., 1.), .8) * .9;
   // Flat sides are often seen at a slant, so the lines are spaced by how they look instead of by distance
   float x = dot(vAt, vec3(.58, .58, .57)), size = length(vec2(dFdx(x), dFdy(x)));
-  float cover = engrave(x, dot(vAt, vec3(.7, -.7, 0.)), clamp(size, .3 * px * -vView.z, 6. * px * -vView.z), 5.5, dark, id);
+  float cover = engrave(x, dot(vAt, vec3(.7, -.7, 0.)), clamp(size, .3 * px * -vView.z, 6. * px * -vView.z), 5.5, dark);
   color = vec4(mix(night ? cInk : mix(cPaper, vec3(1.), .7), night ? cPaper : cInk, cover), 1.);
 }`, {}, { shade: { value: shade } });
 
@@ -97,8 +102,8 @@ export function ground() {
 in vec3 vAt;
 void main() {
   vec2 ahead = normalize(vec2(viewMatrix[0][2], viewMatrix[2][2])), at = vec2(dot(vAt.xz, vec2(ahead.y, -ahead.x)), dot(vAt.xz, ahead));
-  float id, far = length((at - vec2(.12, -.1)) / vec2(.86, .7));
-  color = vec4(under() ? cPaper : cInk, engrave(at.y, at.x, fwidth(at.y), 6., .62 * pow(max(1. - far, 0.), 1.2), id));
+  float far = length((at - vec2(.12, -.1)) / vec2(.86, .7));
+  color = vec4(under() ? cPaper : cInk, engrave(at.y, at.x, fwidth(at.y), 6., .62 * pow(max(1. - far, 0.), 1.2)));
 }`, { transparent: true, depthWrite: false }));
   disc.renderOrder = -1;
   return disc;

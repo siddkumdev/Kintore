@@ -9,14 +9,16 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- One loud face and one book face for every script. The browser only downloads the ones on screen. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75,800&family=Anek+Devanagari:wdth,wght@75,800&family=Anek+Bangla:wdth,wght@75,800&family=Anek+Kannada:wdth,wght@75,800&family=Anek+Malayalam:wdth,wght@75,800&family=Anek+Odia:wdth,wght@75,800&family=Anek+Gurmukhi:wdth,wght@75,800&family=Anek+Tamil:wdth,wght@75,800&family=Anek+Telugu:wdth,wght@75,800&family=Anek+Gujarati:wdth,wght@75,800&family=IM+Fell+DW+Pica:ital@0;1&family=Tiro+Devanagari+Hindi&family=Tiro+Bangla&family=Tiro+Kannada&family=Noto+Serif+Malayalam&family=Noto+Serif+Oriya&family=Tiro+Gurmukhi&family=Tiro+Tamil&family=Tiro+Telugu&family=Noto+Serif+Gujarati&display=swap">
+  <!-- One loud face and one plain face for every script. The browser only downloads the ones on screen. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&family=Instrument+Sans:ital,wght@0,500;1,500&family=Anek+Devanagari:wdth,wght@75,800;100,500&family=Anek+Bangla:wdth,wght@75,800;100,500&family=Anek+Kannada:wdth,wght@75,800;100,500&family=Anek+Malayalam:wdth,wght@75,800;100,500&family=Anek+Odia:wdth,wght@75,800;100,500&family=Anek+Gurmukhi:wdth,wght@75,800;100,500&family=Anek+Tamil:wdth,wght@75,800;100,500&family=Anek+Telugu:wdth,wght@75,800;100,500&family=Anek+Gujarati:wdth,wght@75,800;100,500&display=swap">
   <link rel="stylesheet" href="style.css">
+  <!-- Before the first paint, so a dark phone never flashes white. shade() in app.js keeps it up to date. -->
+  <script>{ const { theme } = JSON.parse(localStorage.kintore ?? "{}"); document.documentElement.toggleAttribute("data-dark", theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches); }</script>
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <i id="sea" hidden></i>
-  <p id="back"></p>
+  <canvas id="sea" aria-hidden="true"></canvas>
+  <div id="back"></div>
   <header id="top"></header>
   <div id="stage">
     <canvas id="view" aria-hidden="true"></canvas>

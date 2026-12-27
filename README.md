@@ -2,7 +2,7 @@
 
 An AI gym coach for beginners and regulars who want to try new exercises or train new muscle groups. Built for the Sarvam Year-End Hackathon, Hit the Gym track.
 
-<img src="docs/main-screen.png" alt="Three screens: the home screen with an ink drawing of the body next to big slanted menu words, a squat set in white lines on black, and the end of a leg day with a progress bar for each muscle" width="900">
+<img src="docs/main-screen.png" alt="Four screens: the home screen with an ink drawing of the body in front of the giant words Chest Day, the same screen in dark mode, a squat set on black with a giant rep counter, and the end of a leg day with a progress bar for each muscle" width="900">
 
 ## Run it
 
@@ -68,4 +68,4 @@ Read [PROJECT.md](PROJECT.md) first. It has the API contract, how the 3D figure 
 
 ## Credits
 
-We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`). The lettering uses Anek, IM Fell, Tiro and Noto Serif from Google Fonts (Open Font License).
+We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`). The lettering uses Barlow Condensed, Instrument Sans and Anek from Google Fonts (Open Font License).

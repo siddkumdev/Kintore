@@ -23,9 +23,9 @@ export class Labels {
     this.show([]);
   }
 
-  // Each label: { text, has(part) }. `side` keeps them on the left or right edge, and they stay off the element `avoid`.
-  show(wants, side = null, avoid = null) {
-    Object.assign(this, { wants, side, avoid, items: null, still: 0 });
+  // Each label: { text, has(part) }. They stay off the element `avoid`.
+  show(wants, avoid = null) {
+    Object.assign(this, { wants, avoid, items: null, still: 0 });
     this.box.replaceChildren();
   }
 
@@ -48,8 +48,7 @@ export class Labels {
   }
 
   place() {
-    // On the home screen the picture starts left of the screen's edge
-    const { stage, box } = this, near = EDGE - box.offsetLeft, far = box.clientWidth - EDGE, H = box.clientHeight, map = stage.map(CELL), used = [];
+    const { stage, box } = this, far = box.clientWidth - EDGE, H = box.clientHeight, map = stage.map(CELL), used = [];
     // The figure moves, so the words need a place that stays free for the whole rep
     const maps = [map];
     if (stage.exercise) {
@@ -63,9 +62,9 @@ export class Labels {
     this.items = [];
     this.yaw = stage.goal.yaw;
     for (const { text, has } of this.wants) {
-      // Of the two arms or legs, the one next to the words, or else the one that shows most
+      // Of the two arms or legs, the one that shows most
       const spots = ["l", "r", ""].map((s) => deepest(map, (part) => part.side === s && has(part))).filter(Boolean);
-      const spot = spots.sort((a, b) => (this.side === "left" ? a.x - b.x : b.deep - a.deep))[0];
+      const spot = spots.sort((a, b) => b.deep - a.deep)[0];
       if (!spot) continue;
       const x = (spot.x + 0.5) * CELL, y = (spot.y + 0.5) * CELL, vertex = stage.nearest(spot.part, x, y);
       if (vertex === null) continue;
@@ -78,8 +77,8 @@ export class Labels {
       p.style.width = `${Math.ceil(Math.max(...widths)) + 1}px`;
       const w = p.offsetWidth, h = p.offsetHeight;
       let best = null, least = Infinity;
-      for (const side of this.side ? [this.side] : ["left", "right"]) for (let top = 4; top + h < H - 4 - stage.room; top += 6) {
-        const left = side === "left" ? near : far - w;
+      for (const side of ["left", "right"]) for (let top = 4; top + h < H - 4 - stage.room; top += 6) {
+        const left = side === "left" ? EDGE : far - w;
         if (used.some((u) => u.left < left + w && left < u.left + u.w && u.top < top + h + 6 && top < u.top + u.h + 6)) continue;
         // Close to the muscle, and over as little of the drawing as possible
         let over = 0;

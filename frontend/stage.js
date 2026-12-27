@@ -53,26 +53,20 @@ void main() {
 #endif
 }`;
 
-// Muscles are inked in from the top down as people train them. The rest is still a pencil sketch, and every line ends somewhere else.
-const DRAWN = /* glsl */ `
-flat in vec2 vDrawn;
-#define PENCIL .42
-float inked(float along, float id) { return along <= vDrawn.x * 1.2 - .2 * hash(vec2(id, 3.)) ? 1. : PENCIL; }`;
-
 const FRAG = /* glsl */ `
 ${GLSL}
-${DRAWN}
 uniform float reveal;
 in float vHigh, vCrease;
 in vec2 vInner, vFibre;
 in vec3 vView, vNormal, vRest;
 flat in vec4 vState;
+flat in vec2 vDrawn;
 flat in float vPart;
 void main() {
   if (vHigh > reveal) discard;
-  bool muscle = vState.w >= 0., night = under();
+  bool muscle = vState.w >= 0.;
   vec3 n = normalize(vNormal);
-  float size = px * -vView.z, along = clamp(vFibre.y, 0., 1.), tight = vState.y, id, id2;
+  float size = px * -vView.z, along = clamp(vFibre.y, 0., 1.), tight = vState.y;
   float tendon = muscle ? smoothstep(.16, .02, along) + smoothstep(.84, .98, along) : 0.;
   // The colour fades out at the edge of a muscle group, so the edge looks smooth
   float lit = muscle ? max(vState.x, vState.w) * smoothstep(0., .9, vInner.y) : 0.;
@@ -87,29 +81,23 @@ void main() {
   float dark = clamp(1. - light + cave * .9 - ridge * .3, 0., 1.);
   // Light runs along the fibres while a muscle pulls
   dark -= .30 * smoothstep(.80, 1., sin(at.y * 45. - time * 5.)) * vState.x * tight * (1. - tendon);
-  bool chalk = night && lit < .5;
-  float tone = chalk ? clamp(light - cave * 1.2 + ridge * .3, 0., 1.) : dark;
-  float main1 = engrave(at.x, at.y, size, 6., chalk ? smoothstep(.22, 1.1, tone) * .62 : pow(tone, .75) * .86, id);
-  float cross2 = chalk ? 0. : engrave(at.x * .62 + at.y * .78, at.x, size, 7., smoothstep(.55, 1.05, tone) * .8, id2);
-  float solid = chalk ? 0. : smoothstep(.42, .62, cave);
+  // Training inks a muscle in from the top down. The rest is still a light sketch, and every line ends somewhere else.
+  float done = max(muscle ? step(along, vDrawn.x * 1.2 - .2 * hash(vec2(lineAt(at.x, size, 6.), 3.))) : vDrawn.x, lit);
+  float main1 = engrave(at.x, at.y, size, 6., pow(dark, .72) * mix(.5, .92, done));
+  float cross2 = engrave(at.x * .62 + at.y * .78, at.x, size, 7., smoothstep(mix(.85, .5, done), 1.05, dark) * .85);
+  float solid = smoothstep(.42, .62, cave) * mix(.55, 1., done);
   float cover = 1. - (1. - main1) * (1. - cross2) * (1. - solid);
-  cover *= muscle ? inked(along, id) : mix(PENCIL, 1., vDrawn.x);
-  vec3 hot = mix(cNeon, cPeak, smoothstep(.15, .95, tight));
-  vec3 fill = mix(night ? cInk : mix(cPaper, vec3(1.), .7), night ? hot * (.45 + .6 * light) : hot, lit);
-  color = vec4(mix(fill, chalk ? cPaper : cInk, cover), 1.);
+  vec3 fill = mix(mix(cPaper, vec3(1.), .7), mix(cNeon, cPeak, smoothstep(.15, .95, tight)), lit);
+  color = vec4(mix(fill, cInk, cover), 1.);
 }`;
 
 const OUTLINE = /* glsl */ `
 ${GLSL}
-${DRAWN}
 uniform float reveal;
 in float vHigh;
-in vec2 vFibre;
-flat in vec4 vState;
 void main() {
   if (vHigh > reveal) discard;
-  bool night = under();
-  color = vec4(mix(night ? cInk : cPaper, night ? cPaper : cInk, vState.w < 0. ? mix(PENCIL, 1., vDrawn.x) : inked(vFibre.y, 0.)), 1.);
+  color = vec4(cInk, 1.);
 }`;
 
 // A see-through outline of the figure, brightest at its edges
@@ -139,6 +127,9 @@ export const FRONT = {
   leg: LEGS[1], arm: { u: [0.24, -1, -0.06], f: [0.15, 0, 1], e: 20, thumb: [1, 0, 0.25], curl: 0.35 },
   R: { leg: LEGS[0], arm: { u: [0.26, -1, -0.02], f: [0.22, 0, 1], e: 24, thumb: [1, 0, 0.3], curl: 0.3 } },
 };
+// Both arms flexed, for the end of a workout
+const UP = { u: [0.95, 0.12, 0.12], f: [-0.15, 1, 0.1], e: 112, thumb: [-0.2, 0.2, -1], curl: 1, wrist: -20 };
+export const FLEX = { hip: [-0.02, 0.957, 0], roll: 2, side: -3, twist: 4, leg: LEGS[1], arm: UP, R: { leg: LEGS[0], arm: UP } };
 // One arm up, which spreads the back
 export const BACK = {
   hip: [0.02, 0.957, 0], roll: -3, side: 5,
