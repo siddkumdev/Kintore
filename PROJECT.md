@@ -58,6 +58,7 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 - Leaderboard points: 10 for each of the first 3 Sarvam products a feature really uses, then 5 each. 2 for each Indian language that works, up to 10 languages. 10 for a live link, 10 for a demo video, 5 for a clear README.
 - The repo stays public. Commit every day from Dec 25 to Dec 29.
 - The final submission needs a README with setup steps and a working link or demo video.
+- The final form and a form to name the team are posted on Discord. Both of us must have registered on Luma.
 
 ## Who owns what
 
@@ -74,7 +75,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 - **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels (in Profile), 11 languages, rest timer, light and dark mode, a drawing of the body that fills in with every rep, a word he carries and lifts, waves that move with the coach's voice, a book with a page for every finished workout, and a ghost of your last workout that you try to beat by one rep. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`.
-- **Coach's voice, decided on Dec 26:** English uses `ashwin_en_sports_energetic`, chosen from 26 voices. Keep it. The voices for the other 10 languages are not decided yet, because nobody has listened to them.
+- **Coach's voice, decided on Dec 26:** English uses `ashwin_en_sports_energetic`, chosen from 26 voices. Keep it. The voices for the other 10 languages are not decided yet, because nobody has listened to them. On Dec 28 Sarvam's speech to text understood nearly every word of all 11, so the words are right, but a test can't tell whether a voice sounds good. It understood Ashwin just as well in the other 10 languages, so one coach for every language is possible. Listen first, then change `SPEAKERS`.
 - **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, and a short try with the real key on Dec 26 worked: 3 workouts, 2 voice clips and 1 answer, each in under a second. **Not every muscle and language has been tried.** Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: only the English voice has been heard and approved.
 - **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed request is enough. The voice tries Sarvam again after 20 seconds, but plans stay with the app until it is reloaded.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
@@ -209,7 +210,8 @@ Python SDK: `pip install sarvamai` (tested with 0.1.52). [hello_sarvam.py](hello
 
 - **Chat:** `client.chat.completions_v2(model="sarvam-105b", messages=[...])`. Reasoning is on by default and counts towards `max_tokens` (default 2048). If `content` comes back empty, raise `max_tokens` or pass `reasoning_effort="none"`.
 - **Voice:** `client.text_to_speech.convert(text=..., language_code="en-IN", speaker=..., model="bulbul:v4-flash")`. `audios[0]` in the response is base64. The limit is 2,500 characters per request.
-- **Languages:** Bulbul speaks English and 10 Indian languages. Speaker names such as `ashwin_en_sports_energetic` are made for one language, so pick a speaker that matches.
+- **Languages:** Bulbul speaks English and 10 Indian languages. Speaker names such as `ashwin_en_sports_energetic` are made for one language. They can speak the others, but the accent may be off, so listen before you use one that way.
+- **Speed:** Bulbul reads the same line faster or slower each time, even at the lowest `temperature`. "Three more. Don't slow down." took 2.1 to 3.3 seconds. We keep the first take of every line.
 - **Docs:** https://docs.sarvam.ai
 
 Check model names and parameters in the docs or the installed SDK. Do not guess them.
