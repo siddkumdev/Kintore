@@ -14,8 +14,8 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- One loud face and one plain face for every script. The browser only downloads the ones on screen. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&family=Instrument+Sans:ital,wght@0,500;1,500&family=Anek+Devanagari:wdth,wght@75,800;100,500&family=Anek+Bangla:wdth,wght@75,800;100,500&family=Anek+Kannada:wdth,wght@75,800;100,500&family=Anek+Malayalam:wdth,wght@75,800;100,500&family=Anek+Odia:wdth,wght@75,800;100,500&family=Anek+Gurmukhi:wdth,wght@75,800;100,500&family=Anek+Tamil:wdth,wght@75,800;100,500&family=Anek+Telugu:wdth,wght@75,800;100,500&family=Anek+Gujarati:wdth,wght@75,800;100,500&display=swap">
+  <!-- One loud face and one plain face. lang.js adds the ones for the Indian languages. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&family=Instrument+Sans:ital,wght@0,500;1,500&display=swap">
   <link rel="stylesheet" href="style.css">
   <!-- Before the first paint, so a dark phone never flashes white. shade() in app.js keeps it up to date. -->
   <script>{ const { theme } = JSON.parse(localStorage.kintore ?? "{}"); document.documentElement.toggleAttribute("data-dark", theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches); }</script>

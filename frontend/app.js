@@ -623,7 +623,9 @@ function layout() {
 window.addEventListener("resize", layout);
 // The water follows the panel when an answer or a tip makes it taller
 new ResizeObserver(layout).observe($("#panel"));
+// Letters change size when their font arrives, also after picking another language
 document.fonts.ready.then(layout);
+document.fonts.onloadingdone = layout;
 
 // While a finger is on a muscle, its name takes the place of the giant letters and the menu fades
 function explore(area) {

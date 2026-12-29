@@ -169,6 +169,7 @@ legend { margin-bottom: 12px; font-size: 28px; }
 .chip input:checked + span::before { border-color: var(--mark); background: var(--mark); }
 .chip input:focus-visible + span, .pick input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 [lang]:is(.chip span, .moves button) { line-height: 1.2; }
+[lang]:not([lang=en]):is(.chip span, .moves button) { font-family: Names, var(--loud); }
 .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0 8px; }
 .tiles legend { margin-left: -8px; font-size: 38px; }
 .tiles .chip { flex: 1 1 0; min-width: min-content; margin: 0; }
