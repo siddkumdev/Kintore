@@ -81,8 +81,9 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 - **Translations:** `sarvam-105b` translated the app's text into 10 languages. On Dec 29 it translated every line back without seeing the original, and about 220 wrong or unclear lines were corrected by hand, such as "wrist" instead of "elbow". Nobody who speaks the languages has read them yet.
 - **Demo video:** `docs/demo.mp4`, made on Dec 29 from the real app and narrated by Ashwin. The README links to it on GitHub Pages.
 - **Scan a machine:** Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
-- **Public link:** https://siddkumdev.github.io/Kintore/ is for people to review the design. GitHub Pages serves it from `main`, so every push updates it. The root `index.html` sends visitors to `frontend/`. It has no backend: plans come from the app, the phone's own voice speaks, and asking and scanning say they can't answer. Tested at phone size on Dec 27, not on a real phone.
-- **Missing:** the Android app, and a live link with the backend for the judges. Everything for Vercel is ready: import the repository there, add `SARVAM_API_KEY` and deploy.
+- **Public link:** https://kintore-pied.vercel.app/ is the full app, for judges and everyone else. Vercel builds `main` again after every push, on the frontend teammate's free account, where the API key is saved as an environment variable. The server runs in Mumbai (`regions` in `vercel.json`): from Washington, Vercel's default, the coach's first words took about 4 seconds instead of 1.3. Tested there on Dec 29 at phone size: plans, voice, questions, scanning and all user journeys. Not tested on a real phone.
+- **Old link:** https://siddkumdev.github.io/Kintore/ sends people to the new one. GitHub Pages can't run the backend, but still serves the demo video.
+- **Missing:** the Android app.
 
 ## How the 3D figure works
 

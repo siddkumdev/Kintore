@@ -4,11 +4,11 @@ An AI gym coach for beginners and regulars who want to try new exercises or trai
 
 <img src="docs/main-screen.png" alt="Four screens: an ink drawing of a body holds up the words Chest Day on the home screen, squats with the word Quads in dark mode, does a bench press while the coach's voice makes orange waves, and holds up Leg Day at the end of a workout, next to a progress bar for each muscle" width="900">
 
-**Try it:** https://siddkumdev.github.io/Kintore/
+**Try it:** https://kintore-pied.vercel.app/
 
 **Watch it:** [the demo video](https://siddkumdev.github.io/Kintore/docs/demo.mp4), a minute and a half, narrated by the coach himself.
 
-Made for phones. That link is the app without its server, so the coach speaks with your phone's own voice, and asking questions and scanning photos are off. For everything, run it yourself:
+Made for phones. Put your headphones on and start a workout with **With voice coach** to hear him. You can also run it yourself:
 
 ## Run it
 
@@ -36,7 +36,7 @@ node --test
 
 ## Put it online
 
-**On Vercel:** [import the repository](https://vercel.com/new), add `SARVAM_API_KEY` under Environment Variables and press Deploy. `vercel.json` has all other settings.
+**On Vercel:** [import the repository](https://vercel.com/new), pick the **Other** preset, add `SARVAM_API_KEY` under Environment Variables and press Deploy. `vercel.json` has all other settings, such as running the server in Mumbai, close to Sarvam.
 
 **On any other host that runs Python:** install with `pip install -r requirements.txt`, start with `python server.py`, and set these environment variables:
 
