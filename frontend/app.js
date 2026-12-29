@@ -344,6 +344,7 @@ const SCREENS = {
     if (!mine && !preset) return leave("start");
     const r = mine ? { ...mine } : { name: t(preset.name), ...((await coachPlan(key, preset)) ?? { ids: routineFor(me(), preset.areas, state.learned) }) };
     const { kit } = me(), short = mine && kit && r.ids.some((id) => !canDo(BY_ID[id], kit));
+    let sure = false;
     const begin = (voice) => () => {
       if (voice) wake();
       routine = r;
@@ -355,7 +356,10 @@ const SCREENS = {
       panel: html`${r.doses ? `<p class="note">${t("Picked for you by your AI coach")}</p>` : ""}${short ? `<p class="note">${t("Some of these need equipment you don't have right now.")}</p>` : ""}<ul class="list">${r.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id], r)}`)}</li>`).join("")}</ul>
         ${goOn()}<button class="${unfinished() ? "" : "main"}" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
         ${mine ? `${link(`create/${key.slice(3)}`, t("Edit workout"), "plain")}<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : link("start", t("Pick a workout"), "plain")}`,
-      do: { voice: begin(true), visual: begin(false), remove: () => { state.routines.splice(+key.slice(3), 1); save(); go("start"); } },
+      do: { voice: begin(true), visual: begin(false), remove: () => {
+        if (!sure) return (sure = true), ($("[data-do=remove]").textContent = t("Tap again to delete it"));
+        state.routines.splice(+key.slice(3), 1); save(); go("start");
+      } },
     };
   },
 
@@ -860,7 +864,7 @@ function ask(x) {
     const out = box.querySelector(".answer"), mine = ++latest;
     out.textContent = t("Thinking…");
     try {
-      const r = await fetch("api/ask", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exercise: x.name, question, level: me().level, language: `${state.language}-IN` }) });
+      const r = await fetch("api/ask", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exercise: x.name, question, level: me().level, equipment: me().kit, language: `${state.language}-IN` }) });
       if (!r.ok) throw new Error(`ask ${r.status}`);
       const { answer } = await r.json();
       // They closed this or asked something else in the meantime

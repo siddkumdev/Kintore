@@ -18,16 +18,21 @@ Reply with only a JSON array, no other text: [{{"id": "...", "sets": 3, "target"
 cache = Cache(2000, 3600)
 
 
+def owns(body):
+    """What the visitor can train with: None is a full gym, [] is nothing."""
+    owned = body.get("equipment")
+    if owned is not None and not (isinstance(owned, list) and all(isinstance(k, str) and k in EQUIPMENT for k in owned)):
+        raise BadRequest("equipment must be null or a list of known equipment")
+    return owned
+
+
 def read(body):
     level, days = whole(body, "level", 0, 2), whole(body, "days", 2, 5)
     goal, muscle = choice(body, "goal", GOALS), choice(body, "muscle", MUSCLES)
     done = body.get("done", [])
     if not isinstance(done, list) or len(done) > 500 or not all(isinstance(d, str) for d in done):
         raise BadRequest("done must be a list of exercise ids")
-    owned = body.get("equipment")
-    if owned is not None and not (isinstance(owned, list) and all(isinstance(k, str) and k in EQUIPMENT for k in owned)):
-        raise BadRequest("equipment must be null or a list of known equipment")
-    return level, days, goal, muscle, set(done), owned
+    return level, days, goal, muscle, set(done), owns(body)
 
 
 def can_do(x, owned):

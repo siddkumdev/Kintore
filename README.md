@@ -6,6 +6,8 @@ An AI gym coach for beginners and regulars who want to try new exercises or trai
 
 **Try it:** https://siddkumdev.github.io/Kintore/
 
+**Watch it:** [the demo video](https://siddkumdev.github.io/Kintore/docs/demo.mp4), a minute and a half, narrated by the coach himself.
+
 Made for phones. That link is the app without its server, so the coach speaks with your phone's own voice, and asking questions and scanning photos are off. For everything, run it yourself:
 
 ## Run it
@@ -68,13 +70,13 @@ Every visitor has a limit per minute and per day, and so does everyone together,
 
 | Product | What it does in Kintore |
 |---|---|
-| Sarvam 105B | Picks the exercises for a ready-made workout from your quiz answers and your equipment, new ones first. Answers questions about the exercise you are doing, in your language. Translated the app into 10 Indian languages. |
+| Sarvam 105B | Picks the exercises for a ready-made workout from your quiz answers and your equipment, new ones first. Answers questions about the exercise you are doing, in your language, with tips that fit your equipment. Translated the app into 10 Indian languages. |
 | Bulbul v4 | The voice coach in your headphones, in 11 languages. If it can't answer, your phone's own voice takes over. |
 | Gemma 4 on Token Factory | Names the gym machine in your photo. |
 
 The app checks everything the models send back. Exercises come from our own list, sets and reps have to be in a safe range, and a message about pain always gets the same answer: stop, and ask a doctor or a physiotherapist.
 
-Still open: nobody who speaks the 10 Indian languages has checked the translations or listened to those voices yet.
+We had every translated line turned back into English and compared it with the original. That caught about 220 wrong or unclear lines, which are fixed now. Still open: nobody who speaks the 10 Indian languages has read them or listened to those voices yet.
 
 ## Working on it
 
@@ -82,4 +84,4 @@ Read [PROJECT.md](PROJECT.md) first. It has the API contract, how the 3D figure 
 
 ## Credits
 
-We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`). The lettering uses Barlow Condensed, Instrument Sans and Anek from Google Fonts (Open Font License).
+We made the 3D figures ourselves with a Blender script in `design/figure/`. The 3D drawing uses [three.js](https://threejs.org) (MIT, see `frontend/vendor/three.LICENSE`). The lettering uses Barlow Condensed, Instrument Sans and Anek from Google Fonts (Open Font License). The gym photo in the demo video is [Gym Leg Press Machine](https://commons.wikimedia.org/wiki/File:Gym_Leg_Press_Machine.jpg) by Aliva Sahoo ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).

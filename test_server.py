@@ -164,7 +164,7 @@ class Api(unittest.TestCase):
         wrong = {
             "/api/plan": [{**PLAN, **w} for w in ({"level": 3}, {"level": True}, {"level": "1"}, {"days": 1}, {"days": 6}, {"goal": "abs"}, {"goal": []}, {"muscle": "tail"}, {"done": "x"}, {"done": [1]}, {"done": ["x"] * 501}, {"equipment": "band"}, {"equipment": ["sofa"]}, {"equipment": [["band"]]})],
             "/api/voice": [{**VOICE, **w} for w in ({"text": ""}, {"text": " .. "}, {"text": 5}, {"text": "a" * 701}, {"language": "fr-FR"}, {"language": None})],
-            "/api/ask": [{**ASK, **w} for w in ({"exercise": "Nap"}, {"question": ""}, {"question": "a" * 301}, {"level": -1}, {"language": "en"})],
+            "/api/ask": [{**ASK, **w} for w in ({"exercise": "Nap"}, {"question": ""}, {"question": "a" * 301}, {"level": -1}, {"language": "en"}, {"equipment": ["sofa"]})],
             "/api/scan": [{"image": i} for i in ("https://example.com/a.jpg", "data:image/jpeg;base64,aGVsbG8=", "data:image/jpeg;base64,@@", 5)],
         }
         for path, bodies in wrong.items():
@@ -220,6 +220,17 @@ class Api(unittest.TestCase):
         self.sarvam.replies = ["Maybe.", "Maybe."]
         self.assertEqual(self.send("/api/ask", ASK)[0], 502)  # no answer without a clear OK
         self.assertEqual(set(ask.SEE_A_DOCTOR), set(common.LANGUAGES))
+
+    def test_ask_knows_what_people_can_train_with(self):
+        self.sarvam.replies = ["OK", "Go slower."] * 3
+        rules = {}
+        for owned in (None, ["dumbbells"], []):
+            self.assertEqual(self.send("/api/ask", {**ASK, "equipment": owned})[0], 200)
+            rules[str(owned)] = self.sarvam.calls[-1]["messages"][0]["content"]
+        self.assertIn("Barbell overhead press", rules["None"])
+        self.assertNotIn("Barbell overhead press", rules["['dumbbells']"])
+        self.assertIn("Lateral raise", rules["['dumbbells']"])
+        self.assertNotIn("Lateral raise", rules["[]"])
 
     def test_ask_answers_in_the_right_script(self):
         self.sarvam.replies = ["OK", "Go slower.", "धीरे-धीरे नीचे लाओ।"]
