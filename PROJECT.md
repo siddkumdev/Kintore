@@ -59,6 +59,7 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 - The repo stays public. Commit every day from Dec 25 to Dec 29.
 - The final submission needs a README with setup steps and a working link or demo video.
 - The final form and a form to name the team are posted on Discord. Both of us must have registered on Luma.
+- **Submitted on Dec 29 at 21:16.** The judges open the live app, the repo and `docs/demo.mp4`, so keep all three working until the winners are announced. Every push to `main` goes straight to the live app, so test it first.
 
 ## Who owns what
 
