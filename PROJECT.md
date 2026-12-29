@@ -91,7 +91,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 |---|---|
 | `design/figure/anatomy.py` | Where each muscle starts and ends, and how the female body differs at each height |
 | `design/figure/build.py` | Blender script that sculpts, rigs and exports `frontend/models/` |
-| `frontend/rig.js` | Turns a pose into bone positions and measures each muscle's length |
+| `frontend/rig.js` | Turns a pose into bone positions, moves him from one pose to the next joint by joint, and measures each muscle's length |
 | `frontend/exercises.js` | All exercises: muscles, tips, key poses and equipment |
 | `frontend/coach.js` | What the coach says and when |
 | `frontend/props.js` | Gym equipment |

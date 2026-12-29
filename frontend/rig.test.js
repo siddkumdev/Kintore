@@ -21,8 +21,9 @@ function figure(sex) {
     part[i] = b[i * 24 + 6];
   }
   const rig = new Rig(info);
-  const skin = (p) => {
+  const skin = (p, was, old) => {
     rig.solve(p);
+    if (was) rig.melt(was, old);
     const out = new Float32Array(n * 3), q = new Float64Array(8), S = rig.skin;
     for (let i = 0; i < n; i++) {
       q.fill(0);
@@ -48,6 +49,15 @@ for (const sex of ["male", "female"]) test(`the chest and back stay slim when th
   const up = f.skin(pose({ arm: { u: [0.1, 1, 0], f: [0, 0, 1], e: 5 } }));
   assert.ok(up.every(Number.isFinite));
   assert.ok(width(up) < width(f.rest) * 1.06, `${width(up)} is much wider than ${width(f.rest)}`);
+});
+
+for (const sex of ["male", "female"]) test(`the ${sex} skin holds together while one pose melts into another`, () => {
+  const { rig, skin, tris } = figure(sex);
+  const longest = (s) => tris.reduce((most, a, t) => { const i = a * 3, j = tris[t % 3 === 2 ? t - 2 : t + 1] * 3; return Math.max(most, Math.hypot(s[i] - s[j], s[i + 1] - s[j + 1], s[i + 2] - s[j + 2])); }, 0);
+  for (const from of [{}, BY_ID["calf-raise"].keys[0], BY_ID["leg-curl"].keys[0], BY_ID["diamond-push-up"].keys.at(-1)]) for (const [i, way] of WAYS.entries()) {
+    const usual = Math.max(longest(skin(pose(way))), longest(skin(pose(from)))), was = rig.joints();
+    for (const old of [0.8, 0.4]) { const most = longest(skin(pose(way), was, old)); assert.ok(most < usual + 0.03, `torn ${most.toFixed(2)} m wide on the way to pose ${i}`); }
+  }
 });
 
 for (const sex of ["male", "female"]) test(`the ${sex} shoulder muscle does not crumple when the arms go up`, () => {

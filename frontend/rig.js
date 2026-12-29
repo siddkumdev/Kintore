@@ -102,6 +102,13 @@ export class Rig {
       this.arm(s, (s === "r" && p.R?.arm) || p.arm, p);
       this.leg(s, (s === "r" && p.R?.leg) || p.leg);
     }
+    return this.show(rot, at);
+  }
+
+  // Hands every bone and guide over to the shader
+  show(rot, at) {
+    const { rest } = this;
+    this.shown = { rot, at };
     this.info.bones.forEach((b, i) => {
       this.matrices[i].makeRotationFromQuaternion(rot[b]).setPosition(at[b]);
       this.matrices[i].multiply(new Matrix4().makeTranslation(-rest[b].x, -rest[b].y, -rest[b].z));
@@ -112,6 +119,29 @@ export class Rig {
     });
     this.guides.forEach((g, i) => this.guide(g, this.info.bones.length + i));
     return this;
+  }
+
+  // How far every joint is turned, as he is seen right now
+  joints() {
+    const { rot, at } = this.shown, { bones, parent } = this.info;
+    return { hips: at.hips.clone(), turns: bones.map((b) => {
+      const q = parent[b] ? rot[parent[b]].clone().invert().multiply(rot[b]) : rot[b].clone();
+      return q.w < 0 ? q.set(-q.x, -q.y, -q.z, -q.w) : q;
+    }) };
+  }
+
+  // Part of the way over from another pose. `old` is how much of that one is left, 1 to 0.
+  // Every joint turns by itself, the way that leads past standing straight. Turning whole bones tore the skin when an arm swung up.
+  melt(was, old) {
+    const now = this.joints(), { rest } = this, rot = {}, at = { hips: now.hips.lerp(was.hips, old) };
+    this.info.bones.forEach((b, i) => {
+      const p = this.info.parent[b], [q, o] = [now.turns[i], was.turns[i]], mid = (k) => q[k] + (o[k] - q[k]) * old;
+      rot[b] = new Quat(mid("x"), mid("y"), mid("z"), mid("w")).normalize();
+      if (!p) return;
+      rot[b].premultiply(rot[p]);
+      at[b] = rest[b].clone().sub(rest[p]).applyQuaternion(rot[p]).add(at[p]);
+    });
+    return this.show(rot, at);
   }
 
   // Tells the shader that whatever was at `from` when standing is now at `to`, turned by q

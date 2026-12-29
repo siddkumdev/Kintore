@@ -415,21 +415,17 @@ export class Stage {
 
   // From here he moves over to whatever pose comes next, instead of jumping
   blend() {
-    if (!this.rig || this.still) return;
-    this.before = this.rig.skin.slice();
+    if (!this.rig?.shown || this.still) return;
+    this.before = this.rig.joints();
     this.fade = 1;
     this.carry.mark();
   }
-  // Returns how much of the old pose is left. Turns can be written in two ways, so the sign has to match first.
+  // Returns how much of the old pose is left
   moveOver(dt) {
     if (!this.fade) return 0;
     this.fade = Math.max(0, this.fade - dt / 0.42);
-    const { skin: now, count } = this.rig, was = this.before, old = this.fade * this.fade * (3 - 2 * this.fade), half = count * 4;
-    if (was.length !== now.length) return 0;
-    for (let q = 0; q < half; q += 4) {
-      const sign = now[q] * was[q] + now[q + 1] * was[q + 1] + now[q + 2] * was[q + 2] + now[q + 3] * was[q + 3] < 0 ? -1 : 1;
-      for (let c = 0; c < 4; c++) for (const j of [q + c, half + q + c]) now[j] += (was[j] * sign - now[j]) * old;
-    }
+    const old = this.fade * this.fade * (3 - 2 * this.fade);
+    this.rig.melt(this.before, old);
     return old;
   }
 
