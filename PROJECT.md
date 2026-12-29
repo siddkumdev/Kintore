@@ -193,7 +193,7 @@ Request: `{ "exercise": "Arnold press", "question": "How do I make this harder?"
 
 Response: `{ "answer": "..." }`, two or three short sentences, so it can also be read aloud.
 
-`question` can be up to 300 characters. `exercise` is the English name from `exercises.js`. `equipment` is the same as in `/api/plan`, so the coach only suggests moves the user can do. The coach refuses questions that are not about the exercise.
+`question` can be up to 300 characters. `exercise` is the English name from `exercises.js`. `equipment` is the same as in `/api/plan`, so the coach only suggests moves the user can do. He is also told which moves are harder or easier, by their levels in `exercises.js`. The coach refuses questions that are not about the exercise.
 
 **Pain gets a fixed answer.** The model first decides only one thing: does this message mention pain, an injury or an illness? If so, the answer is always `SEE_A_DOCTOR` from `ask.py`, in our own words. On Dec 29 a test showed why: when the model wrote that answer itself, it gave exercise tips for pain in 6 of the 10 Indian languages. Never merge the two steps again.
 

@@ -4,6 +4,7 @@ import contextlib
 import http.client
 import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -231,10 +232,18 @@ class Api(unittest.TestCase):
         self.assertNotIn("Barbell overhead press", rules["['dumbbells']"])
         self.assertIn("Lateral raise", rules["['dumbbells']"])
         self.assertNotIn("Lateral raise", rules["[]"])
+        harder, easier = re.search(r"Harder than [^:]*: (.*?)\. Easier than [^:]*: (.*?)\.\n", rules["None"]).groups()
+        self.assertIn("Lateral raise", easier)
+        self.assertNotIn("Lateral raise", harder)
 
     def test_ask_answers_in_the_right_script(self):
         self.sarvam.replies = ["OK", "Go slower.", "धीरे-धीरे नीचे लाओ।"]
         self.assertEqual(self.send("/api/ask", {**ASK, "language": "hi-IN"}), (200, {"answer": "धीरे-धीरे नीचे लाओ।"}))
+
+    def test_ask_does_not_mix_scripts(self):
+        self.assertEqual(ask.check("ধীরে নামুন।", "bn-IN"), "ধীরে নামুন।")
+        with self.assertRaises(common.BadReply):
+            ask.check("புல்ಗೇரியன் ஸ்பிளிட் ஸ்குவாட்", "ta-IN")
 
     def test_long_answers_end_with_a_whole_sentence(self):
         got = ask.check("This is one sentence. " * 60, "en-IN")
