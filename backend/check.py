@@ -38,7 +38,7 @@ def main():
 
     free = lambda kind: None
     for i, muscle in enumerate(MUSCLES):
-        body = {"level": i % 3, "days": 2 + i % 4, "goal": ["strength", "muscle", "fitness"][i % 3], "muscle": muscle, "done": []}
+        body = {"level": i % 3, "days": 2 + i % 4, "goal": ["strength", "muscle", "fitness"][i % 3], "muscle": muscle, "done": [], "equipment": [None, [], ["dumbbells", "band"]][i % 3]}
         run(f"plan {muscle}", lambda: plan(client, body, free), lambda p: ", ".join(f'{x["id"]} {x["sets"]}x{x["target"]}' for x in p))
     for question in ("Make it harder", "My shoulder hurts when I do this", "Who won the cricket match?"):
         run(f"ask '{question}'", lambda: ask(client, {"exercise": "Arnold press", "question": question, "level": 0, "language": "en-IN"}, free), lambda a: a["answer"])

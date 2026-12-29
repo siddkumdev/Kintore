@@ -1,6 +1,6 @@
 import { LIST, BY_ID, KIT, AREAS, ROUTINES, WEEKS, REST, aim, paceOf, areasOf, addInk, drawn, inkFrom, fromPlans, DEFAULT_PROFILE, PLATES_PER_BAR, areaOf, canDo, forUser, forArea, routineFor, movesOn, moveOfTheDay, dose, progress, dayKey, streak, glow, dayPlan } from "./plan.js";
 import { LANGUAGES, setLanguage, t } from "./lang.js";
-import { speak, hush, loudness, talking } from "./voice.js";
+import { speak, prepare, wake, hush, loudness, talking } from "./voice.js";
 import { COACH, coachMoment } from "./coach.js";
 import { BACK, FRONT, Stage } from "./stage.js";
 import { BOTH, EASY, TROPHY, WEAK } from "./carry.js";
@@ -15,9 +15,11 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const html = String.raw;
 
 // shortcut: progress lives in this browser only, move it to the backend when users need accounts
-const state = { profile: null, language: "en", plates: 0, days: [], learned: {}, lit: {}, routines: [], ...JSON.parse(localStorage.getItem("kintore") ?? "{}") };
+const state = { profile: null, language: "en", plates: 0, days: [], learned: {}, lit: {}, routines: [] };
+// Some browsers block storage. The app works there too, it only forgets everything when it's closed.
+try { Object.assign(state, JSON.parse(localStorage.getItem("kintore"))); } catch { /* start fresh */ }
 state.ink ??= inkFrom(state.learned);
-const save = () => localStorage.setItem("kintore", JSON.stringify(state));
+const save = () => { try { localStorage.setItem("kintore", JSON.stringify(state)); } catch { /* blocked or full */ } };
 // Adds `kit`, what they can train with right now. `own` remembers the home equipment while they are at a gym.
 const fit = (answers) => { const p = { ...DEFAULT_PROFILE, ...answers }; return { ...p, kit: { none: [], home: p.own }[p.place] ?? null }; };
 const me = () => fit(state.profile);
@@ -35,7 +37,13 @@ const LOOK = {
 const ICONS = { back: '<path d="M21 12H4M10 5l-7 7 7 7"/>', turn: '<path d="M4 9c4-5 13-5 16 0M20 9V4M20 9h-5M20 15c-4 5-13 5-16 0M4 15v5M4 15h5"/>' };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-const stage = new Stage($("#view")), labels = new Labels(stage, $("#labels"));
+let stage;
+try { stage = new Stage($("#view")); } catch (e) {
+  await setLanguage(state.language);
+  $("#panel").innerHTML = `<h2>Kintore</h2><p class="note">${t("This browser can't show 3D graphics. Turn on graphics acceleration in its settings, or open Kintore on your phone.")}</p>`;
+  throw e;
+}
+const labels = new Labels(stage, $("#labels"));
 if (location.hash === "#debug") window.stage = stage;
 
 // Light or dark: what they picked in Settings, or else what their phone uses
@@ -49,6 +57,8 @@ phone.onchange = shade;
 (still.onchange = () => (stage.still = still.matches))();
 
 const go = (path) => { location.hash = `#/${path}`; };
+// Away from a page that isn't there any more. It leaves the history too, or the phone's back button would only lead back here.
+const leave = (path) => location.replace(`#/${path}`);
 const link = (path, body, cls = "") => `<a href="#/${path}" class="${cls}">${body}</a>`;
 // Every move has a number, like the figures in a book
 const fig = (x) => `Fig. ${LIST.indexOf(x) + 1}`;
@@ -90,6 +100,14 @@ const heading = (title, back = "") => html`${link(back, `${icon("back")}<span cl
 
 // Each screen fills the header and panel. `figure: false` hides the 3D body.
 let routine = { name: "", ids: [] }, run = null, machines, photo = null, draft = { name: "", ids: [] };
+// A workout is saved after every set, because phones close pages in the background and a wrong swipe leaves the page
+if (state.going?.day === today()) {
+  routine = state.going.routine;
+  run = { ...state.going.run, beat: new Set(state.going.run.beat) };
+}
+const keepRun = () => { state.going = { day: today(), routine, run: { ...run, beat: [...run.beat], restEnd: 0 } }; save(); };
+const unfinished = () => run && (run.at || run.set > 1);
+const goOn = () => (unfinished() ? link("train", t("Continue your workout"), "button main") : "");
 
 // The setup questions. While onboarding, the figure acts out each answer and `note` says what it changes.
 const WHOLE = { yaw: 14, tilt: 4, dist: 3.95, look: [0, 0.93, 0] };
@@ -132,7 +150,7 @@ const daily = (move, why) => link(`learn/${move.id}`, `<small>${t(why)}</small><
 const SCREENS = {
   // welcome: hello and language. welcome/1 to welcome/5: one question each
   welcome(arg) {
-    if (state.profile) return go("");
+    if (state.profile) return leave("");
     const open = QUESTIONS.findIndex((q) => !(q.key in setup)), step = Math.min(+arg || 0, open < 0 ? QUESTIONS.length : open + 1);
     if (!step) {
       figure(null, WHOLE);
@@ -193,11 +211,13 @@ const SCREENS = {
   },
 
   home() {
-    const p = me(), { next, last, mood } = dayPlan(p, state), { areas, name } = ROUTINES[next];
+    const p = me(), plan = dayPlan(p, state), { next, last } = plan, on = unfinished(), mood = on ? "going" : plan.mood, start = on ? "train" : `mode/${next}`, { name } = ROUTINES[next];
+    const areas = on ? [...new Set(routine.ids.map((id) => areaOf(BY_ID[id].group)))] : ROUTINES[next].areas;
     const move = state.learnedOn !== today() && moveOfTheDay(p, state.learned, today()), n = streak(state.days), ids = routineFor(p, areas, state.learned);
     // On a rest day, or when the streak is about to end, one new move matters more than a workout
     const learnFirst = ["rest", "risk"].includes(mood), lit = learnFirst && move ? [areaOf(move.group)] : areas, [yaw] = LOOK[lit[0]];
     const [lead, say, more = t("{n} exercises, {m} new to you", { n: ids.length, m: ids.filter(isNew).length })] = {
+      going: [t("Continue your workout"), routine.name, `${on && run.at + 1}/${routine.ids.length}`],
       first: [t("First up:"), t(name)], next: [t("Next up:"), t(name)], back: [`${t("Welcome back.")} ${t("Next up:")}`, t(name)],
       done: [`${t("{workout} done.", { workout: t(ROUTINES[last ?? next].name) })} ${t("Next up:")}`, t(name)],
       rest: ["", t("Week done."), t("Enjoy your rest.")], risk: ["", t("One move saves your streak."), move ? t(move.name) : ""],
@@ -210,17 +230,17 @@ const SCREENS = {
     stage.light(litMuscles(), target);
     document.body.style.setProperty("--mark", mood === "risk" ? "var(--hot)" : "var(--neon)");
     const when = dateParts(new Date(), { weekday: "short", day: "numeric", month: "short" });
-    const menu = [[`mode/${next}`, "Start"], ["learn", "Learn"], ["scan", "Scan"], ["create", "Create"], ["profile", "Profile"], ["settings", "Settings"]];
+    const menu = [[start, "Start"], ["learn", "Learn"], ["scan", "Scan"], ["create", "Create"], ["profile", "Profile"], ["settings", "Settings"]];
     return {
-      top: html`<h1 class="sr">${say}</h1><p class="date"><b>${when.day}</b><span>${when.month}<br>${when.weekday}</span></p><p class="streak">${n ? `<span>${t(n === 1 ? "day streak" : "days in a row")}</span><b class="${mood === "risk" ? "mark" : ""}">${n}</b>` : t("Start a streak today")}</p>`,
+      top: html`<h1 class="sr">${esc(say)}</h1><p class="date"><b>${when.day}</b><span>${when.month}<br>${when.weekday}</span></p><p class="streak">${n ? `<span>${t(n === 1 ? "day streak" : "days in a row")}</span><b class="${mood === "risk" ? "mark" : ""}">${n}</b>` : t("Start a streak today")}</p>`,
       panel: html`<nav class="sr" aria-label="${t("Muscles")}">${Object.keys(AREAS).map((a) => link(`muscle/${a}`, t(AREA_NAMES[a]))).join("")}</nav>
         <nav class="menu">${menu.map(([path, word], i) => `<a href="#/${path}" style="--i:${i}" class="${i === (learnFirst ? 1 : 0) ? "main" : ""}">${i === 1 && move && !learnFirst ? `<em>${t("New")}</em>` : ""}<span>${t(word)}</span></a>`).join("")}</nav>
-        ${link(learnFirst ? (move ? `learn/${move.id}` : "learn") : `mode/${next}`, `${lead ? `<small>${lead}</small>` : ""}<span class="sr">${say}</span><small>${more}</small>`, "today")}`,
+        ${link(learnFirst ? (move ? `learn/${move.id}` : "learn") : start, `${lead ? `<small>${lead}</small>` : ""}<span class="sr">${esc(say)}</span><small>${more}</small>`, "today")}`,
     };
   },
 
   muscle(area) {
-    if (!AREAS[area]) return go("learn");
+    if (!AREAS[area]) return leave("learn");
     const [yaw, y] = LOOK[area];
     figure(null, { yaw, tilt: 4, dist: 2.5, look: [0, y, 0] }, area);
     stage.light(litMuscles(area));
@@ -307,7 +327,7 @@ const SCREENS = {
       figure: false, top: heading(t("Pick a workout")),
       panel: html`<div class="moves" role="group" aria-label="${t("What can you train with?")}">${Object.entries(PLACES).map(([k, name]) => `<button data-do="${k}" aria-pressed="${p.place === k}">${t(name)}</button>`).join("")}</div>
         ${p.place === "home" ? link("profile/kit", p.own.length ? t("Your equipment: {list}", { list: p.own.map((k) => t(KIT[k])).join(", ") }) : t("Pick your equipment"), "plain") : ""}
-        <ul class="list">${state.routines.map((r, i) => card(`mode/my-${i}`, esc(r.name), r.ids)).join("")}
+        ${goOn()}<ul class="list">${state.routines.map((r, i) => card(`mode/my-${i}`, esc(r.name), r.ids)).join("")}
         ${Object.entries(ROUTINES).map(([k, r]) => card(`mode/${k}`, t(r.name), routineFor(p, r.areas, state.learned))).join("")}</ul>
         ${link("create", t("Create workout"), "button")}`,
       do: Object.fromEntries(Object.keys(PLACES).map((k) => [k, async () => {
@@ -321,10 +341,11 @@ const SCREENS = {
 
   async mode(key) {
     const mine = key?.startsWith("my-") && state.routines[+key.slice(3)], preset = ROUTINES[key];
-    if (!mine && !preset) return go("start");
+    if (!mine && !preset) return leave("start");
     const r = mine ? { ...mine } : { name: t(preset.name), ...((await coachPlan(key, preset)) ?? { ids: routineFor(me(), preset.areas, state.learned) }) };
     const { kit } = me(), short = mine && kit && r.ids.some((id) => !canDo(BY_ID[id], kit));
     const begin = (voice) => () => {
+      if (voice) wake();
       routine = r;
       run = { voice, at: 0, set: 1, count: 0, sets: [], fresh: 0, beat: new Set(), restEnd: 0, begin: 0, on: false, ink: { ...state.ink } };
       go("train");
@@ -332,19 +353,19 @@ const SCREENS = {
     return {
       figure: false, top: heading(esc(r.name), mine ? "start" : ""),
       panel: html`${r.doses ? `<p class="note">${t("Picked for you by your AI coach")}</p>` : ""}${short ? `<p class="note">${t("Some of these need equipment you don't have right now.")}</p>` : ""}<ul class="list">${r.ids.map((id) => `<li>${row(BY_ID[id], ` · ${amount(BY_ID[id], r)}`)}</li>`).join("")}</ul>
-        <button class="main" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
+        ${goOn()}<button class="${unfinished() ? "" : "main"}" data-do="voice">${t("With voice coach")}</button><button data-do="visual">${t("Visual only")}</button>
         ${mine ? `${link(`create/${key.slice(3)}`, t("Edit workout"), "plain")}<button class="plain" data-do="remove">${t("Delete this workout")}</button>` : link("start", t("Pick a workout"), "plain")}`,
       do: { voice: begin(true), visual: begin(false), remove: () => { state.routines.splice(+key.slice(3), 1); save(); go("start"); } },
     };
   },
 
   train() {
-    if (!run) return go("start");
+    if (!run) return leave("start");
     const x = BY_ID[routine.ids[run.at]], d = doseOf(x), last = state.last?.[x.id]?.[run.set - 1], rest = run.restEnd > 0;
     const a = (run.aim = aim(x, d, last)), units = (n) => t(a.secs ? "{n} sec" : "{n} reps", { n });
     if (stage.exercise !== x) figure(x);
     stage.setGhost(!rest && a.ghost > 0);
-    run.count = run.time = 0;
+    run.count = 0;
     stage.playing = true;
     stage.pace = a.secs ? null : paceFor(x);
     const top = html`${heading(t(rest ? "Rest" : x.name), "start")}<small>${run.at + 1}/${routine.ids.length}</small>`, set = `${t("Set")} ${run.set}/${d.sets}`;
@@ -378,6 +399,7 @@ const SCREENS = {
         <div class="pair"><button data-do="ask">${t("Ask the coach")}</button><button class="main" data-do="go">${t("Start set")}</button></div>`,
       do: { ask: () => ask(x), go: () => {
         run.begin = Date.now() + 5000;
+        if (run.voice) for (const said of [[line("go")], ...Array.from({ length: a.goal }, (_, i) => saying(i + 1).words)]) if (said.length) prepare(spoken(said), voiceLanguage());
         if (!talking()) tell(t("Get in position"));
         render();
       } },
@@ -386,15 +408,16 @@ const SCREENS = {
 
   // The finished page: today's muscles on the body, and how much further their drawings got
   done() {
-    if (!run) return go("");
+    if (!run) return leave("");
     const { fresh, ink: was } = run, page = { name: routine.name, day: today(), ids: routine.ids, fresh, was, ink: { ...state.ink } }, bye = COACH.finish[state.plates % COACH.finish.length];
     run = null;
+    delete state.going;
     state.pages = [...(state.pages ?? []), page];
     save();
     const { top, quests, share } = plate(page, state.pages.length, was);
     // The new ink runs in once the page is out of the water
     setTimeout(() => { if (screen === "done") stage.draw(inkLevels(), 2.4); }, 1000);
-    if (state.voiceOn) speak(t(bye), `${state.language}-IN`);
+    if (state.voiceOn) speak(t(bye), voiceLanguage());
     return {
       top,
       panel: html`${quests}<p class="note">${t(bye)} ${t("Exercises finished: {n}. New to you: {m}.", { n: page.ids.length, m: fresh })} <span id="beaten">${beaten()}</span></p>${didRow(t("Your last set"))}
@@ -406,7 +429,7 @@ const SCREENS = {
   // An older page of their book
   page(n) {
     const page = state.pages?.[n - 1];
-    if (!page) return go("profile");
+    if (!page) return leave("profile");
     const { top, quests, share } = plate(page, n), when = dayOf(page);
     return {
       top: `${link("profile", `${icon("back")}<span class="sr">${t("Go back")}</span>`, "back")}${top}`,
@@ -418,7 +441,7 @@ const SCREENS = {
   // create: a new workout, half-filled ones are kept. create/<number>: change a saved one
   create(arg) {
     const old = arg && state.routines[+arg];
-    if (arg && !old) return go("start");
+    if (arg && !old) return leave("start");
     // Moves they picked stay on the list even if they don't have the equipment right now, or saving would drop them
     const now = old || draft, fits = forUser(me()), shown = LIST.filter((x) => fits.includes(x) || now.ids.includes(x.id));
     const open = now.ids.length ? now.ids.map((id) => areaOf(BY_ID[id].group)) : ["chest"];
@@ -510,8 +533,10 @@ function plate(page, n, from = page.ink) {
 const line = (moment) => t(COACH[moment][(run.at + run.set) % COACH[moment].length]);
 // Says the parts as sentences, if the voice coach is on
 function tell(...parts) {
-  if (run.voice) speak(parts.filter(Boolean).map((p) => (/[.!?।]$/.test(p) ? p : `${p}.`)).join(" "), `${state.language}-IN`);
+  if (run.voice) speak(spoken(parts), voiceLanguage());
 }
+const spoken = (parts) => parts.filter(Boolean).map((p) => (/[.!?।]$/.test(p) ? p : `${p}.`)).join(" ");
+const voiceLanguage = () => `${state.language}-IN`;
 
 // He carries a word on this page. On pages where nobody calls this he lets go of it.
 let carries = false;
@@ -671,8 +696,8 @@ function nextSet(x, d) {
     run.at++;
     navigator.vibrate?.(40);
   }
-  save();
   if (run.at >= routine.ids.length) return go("done");
+  keepRun();
   run.restEnd = Date.now() + REST[me().goal] * 1000;
   run.warned = false;
   tell(!secs && reps >= goal && line("praise"), line("rest"));
@@ -715,12 +740,19 @@ function startSet() {
   tell(line("go"));
 }
 
+// What the coach says at rep or second `n`: a line of his own, or else just the number. For timed exercises he only counts down the end.
+function saying(n) {
+  const { goal, ghost, secs } = run.aim, left = goal - n, won = ghost > 0 && n === ghost + 1, moment = coachMoment(n, run.aim);
+  const lines = [won && t("You beat your ghost!"), moment && (!won || !left) && line(moment.say)].filter(Boolean);
+  return { won, lines, strict: !won && !!moment?.strict, words: lines.length ? lines : !secs ? [String(n)] : left <= 3 ? [String(left)] : [] };
+}
+
 // One more rep, or one more second of a timed exercise. After the goal the figure keeps moving, because people may still be going.
 function count() {
-  const { goal, ghost, secs } = run.aim, won = ghost > 0 && run.count === ghost;
+  const { goal, secs } = run.aim;
   if (run.count >= goal) return;
   run.count++;
-  const moment = coachMoment(run.count, run.aim), left = goal - run.count;
+  const { won, lines, strict, words } = saying(run.count);
   $("#count").innerHTML = digits(run.count);
   if (won) {
     stage.setGhost(false);
@@ -730,14 +762,13 @@ function count() {
     $("[data-do=next]").classList.add("ready");
     navigator.vibrate?.(60);
   }
-  const says = [won && t("You beat your ghost!"), moment && (!won || !left) && line(moment.say)].filter(Boolean);
-  if (says.length) {
-    tell(...says);
-    $(".cue").innerHTML = `<strong>${says.join(" ")}</strong>`;
-    $(".cue").classList.toggle("strict", !won && !!moment.strict);
+  if (lines.length) {
+    tell(...lines);
+    $(".cue").innerHTML = `<strong>${lines.join(" ")}</strong>`;
+    $(".cue").classList.toggle("strict", strict);
   } else {
     // Counting must not cut off the coach's opening line
-    if (secs ? left <= 3 : !talking()) tell(String(secs ? left : run.count));
+    if (words.length && (secs || !talking())) tell(...words);
     // A second is too short to read a line, so timed exercises keep it up
     if (!secs) $(".cue").innerHTML = run.cue;
   }
@@ -747,11 +778,11 @@ stage.onRep = () => { if (counting() && !run.aim.secs) count(); };
 
 // The backend's plan for a routine, or null to let the app pick. Asked once a day per routine.
 const plans = new Map();
-let noPlans = false;
+let plansFrom = 0;
 async function coachPlan(key, { name, areas }) {
   const p = me(), id = [key, today(), p.level, p.days, p.goal, p.place, p.own].join();
   if (plans.has(id)) return plans.get(id);
-  if (noPlans) return null;
+  if (Date.now() < plansFrom) return null;
   document.body.dataset.screen = screen;
   delete document.body.dataset.full;
   $("#stage").hidden = document.body.toggleAttribute("data-bare", true);
@@ -767,7 +798,7 @@ async function coachPlan(key, { name, areas }) {
     if (plan) plans.set(id, plan);
     return plan;
   } catch {
-    noPlans = true;
+    plansFrom = Date.now() + 20000;
     return null;
   }
 }
@@ -803,7 +834,7 @@ async function scan(file) {
   const image = draw(document.createElement("canvas"), 1024, 1024, (a, b) => Math.min(a, b, 1)).toDataURL("image/jpeg", 0.88);
   let id, failed;
   try {
-    const r = await fetch("api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+    const r = await fetch("api/scan", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
     if (!r.ok) throw new Error(`scan ${r.status}`);
     id = (await r.json()).id;
   } catch { failed = true; }
@@ -821,17 +852,21 @@ function ask(x) {
     <label><span class="sr">${t("Your question")}</span><input name="q" maxlength="200" placeholder="${t("Your question")}" autocomplete="off"></label>
     <p class="answer" aria-live="polite"></p>
     <div class="pair"><button value="close">${t("Close")}</button><button type="button" class="main" data-q="">${t("Ask")}</button></div></form>`;
+  let latest = 0;
   const send = async (question) => {
     if (!question) return;
-    const out = box.querySelector(".answer");
+    const out = box.querySelector(".answer"), mine = ++latest;
     out.textContent = t("Thinking…");
     try {
-      const r = await fetch("api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exercise: x.name, question, level: me().level, language: `${state.language}-IN` }) });
+      const r = await fetch("api/ask", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exercise: x.name, question, level: me().level, language: `${state.language}-IN` }) });
       if (!r.ok) throw new Error(`ask ${r.status}`);
-      out.textContent = (await r.json()).answer;
-      if (run?.voice) speak(out.textContent, `${state.language}-IN`);
+      const { answer } = await r.json();
+      // They closed this or asked something else in the meantime
+      if (mine !== latest || !box.open) return;
+      out.textContent = answer;
+      if (run?.voice) speak(answer, voiceLanguage());
     } catch {
-      out.textContent = t("The coach can't answer right now. Try again in a moment.");
+      if (mine === latest) out.textContent = t("The coach can't answer right now. Try again in a moment.");
     }
   };
   box.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => send(b.dataset.q || box.querySelector("input").value.trim())));
@@ -876,13 +911,16 @@ function swell(dt) {
   if (wait !== dry) $("#panel").style.clipPath = (dry = wait) ? `inset(${wait}px 0 0)` : "";
 }
 
-let screen, actions, latest = 0, shown = "";
+let screen, actions, latest = 0, shown = "", drawnOn;
 async function render() {
   const mine = ++latest;
   let [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
   if (!state.profile) name = "welcome";
   if (!SCREENS[name]) name = "home";
-  if (name !== "train") hush();
+  if (name !== "train") {
+    hush();
+    if (run) run.on = run.begin = 0;
+  }
   stayAwake(name === "train");
   $("#ask").open && $("#ask").close();
   screen = name;
@@ -896,6 +934,7 @@ async function render() {
   document.body.dataset.screen = name;
   document.body.classList.toggle("fresh", shown !== location.hash);
   shown = location.hash;
+  drawnOn = today();
   if (name !== "home") document.body.style.removeProperty("--mark");
   document.body.toggleAttribute("data-night", name === "train" && run?.begin > 0);
   document.body.toggleAttribute("data-full", ["home", "done", "page"].includes(name));
@@ -979,7 +1018,7 @@ function tick(now) {
         if (left <= 10 && !run.warned) { run.warned = true; tell(line("ready")); }
       }
     } else if (run.on) {
-      if (run.aim.secs && (run.time += dt) >= run.count + 1) count();
+      if (run.aim.secs && Date.now() - run.begin >= (run.count + 1) * 1000) count();
     } else if (run.begin && $("#of")) {
       const left = Math.ceil((run.begin - Date.now()) / 1000);
       if (left > 0) $("#count").innerHTML = digits(left);
@@ -991,8 +1030,13 @@ function tick(now) {
 
 await setLanguage(state.language);
 window.onhashchange = render;
-// The phone drops the "keep the screen on" request whenever the app is hidden
-document.onvisibilitychange = () => { if (!document.hidden) stayAwake(screen === "train"); };
+document.onvisibilitychange = () => {
+  if (document.hidden) return;
+  // The phone drops the "keep the screen on" request whenever the app is hidden
+  stayAwake(screen === "train");
+  // Phones keep the app open for days
+  if (drawnOn !== today() && ["home", "learn"].includes(screen)) render();
+};
 render();
 // Screens without the figure don't need a second look, and drawing a form again would undo what people typed
 if (await loadBody(me().body) && !$("#stage").hidden) { sketch(); render(); }

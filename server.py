@@ -52,6 +52,7 @@ class App(SimpleHTTPRequestHandler):
     trust_proxy = False
     local_only = True
     timeout = 30  # drop connections that stop sending
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript"}  # some Windows PCs call it plain text, and then browsers don't run it
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
@@ -93,10 +94,11 @@ class App(SimpleHTTPRequestHandler):
         if self.local_only and not re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?", self.headers.get("Host") or ""):
             self.close_connection = True
             return self.reply(403, {"error": "open the app at 127.0.0.1"})
-        if self.path not in ROUTES:
+        path = self.path.split("?")[0]  # hosts may add their own words after the ?
+        if path not in ROUTES:
             self.close_connection = True
             return self.reply(404, {"error": "not found"})
-        route, limit = ROUTES[self.path]
+        route, limit = ROUTES[path]
         try:
             body = self.read_body(limit)
             result = route(self.client, body, lambda kind: self.limiter.spend(kind, self.visitor()))
@@ -106,9 +108,13 @@ class App(SimpleHTTPRequestHandler):
             return self.reply(429, {"error": str(e)}, {"Retry-After": str(e.wait)})
         except Exception as e:
             # Not the whole error: it can hold what the visitor wrote
-            print(f"{self.path} failed:", type(e).__name__, getattr(e, "status_code", None) or "", file=sys.stderr)
+            print(f"{path} failed:", type(e).__name__, getattr(e, "status_code", None) or "", file=sys.stderr)
             return self.reply(502, {"error": "the coach is not available"})
         self.reply(200, result)
+
+
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # one phone opens the app with dozens of requests, and Python drops everything after the first 5 in line
 
 
 def main():
@@ -117,7 +123,7 @@ def main():
     App.client = SarvamAI(api_subscription_key=api_key(), timeout=30)
     App.trust_proxy = os.environ.get("TRUST_PROXY") == "1"
     App.local_only = host in ("127.0.0.1", "localhost", "::1")
-    server = ThreadingHTTPServer((host, port), partial(App, directory=ROOT / "frontend"))
+    server = Server((host, port), partial(App, directory=ROOT / "frontend"))
     print(f"Kintore is running at http://{host}:{port}", flush=True)
     server.serve_forever()
 

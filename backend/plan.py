@@ -2,7 +2,7 @@
 import json
 import re
 
-from .common import EXERCISES, MUSCLES, BadReply, BadRequest, Cache, chat, choice, once, whole
+from .common import EQUIPMENT, EXERCISES, MUSCLES, BadReply, BadRequest, Cache, chat, choice, once, whole
 
 LEVELS = ["new to the gym", "training for under a year", "training for a year or more"]
 # sets and reps we fall back to, then the lowest and highest reps we accept from the model
@@ -24,7 +24,17 @@ def read(body):
     done = body.get("done", [])
     if not isinstance(done, list) or len(done) > 500 or not all(isinstance(d, str) for d in done):
         raise BadRequest("done must be a list of exercise ids")
-    return level, days, goal, muscle, set(done)
+    owned = body.get("equipment")
+    if owned is not None and not (isinstance(owned, list) and all(isinstance(k, str) and k in EQUIPMENT for k in owned)):
+        raise BadRequest("equipment must be null or a list of known equipment")
+    return level, days, goal, muscle, set(done), owned
+
+
+def can_do(x, owned):
+    """The same rule as canDo() in frontend/plan.js. None is a full gym, which doesn't need the stand-ins made for home."""
+    if owned is None:
+        return not x["home"]
+    return all(any(k in owned or k == "bench" and "incline" in owned for k in need.split("|")) for need in x["needs"])
 
 
 def dose(x, goal, level, entry):
@@ -60,15 +70,15 @@ def check(reply, options, done, goal, level):
 
 
 def plan(client, body, spend):
-    level, days, goal, muscle, done = read(body)
-    options = {x["id"]: x for x in EXERCISES if x["muscle"] == muscle and x["level"] <= level}
-    done &= set(options)
-    key = level, days, goal, muscle, frozenset(done)
+    level, days, goal, muscle, done, owned = read(body)
+    options = {x["id"]: x for x in EXERCISES if x["muscle"] == muscle and x["level"] <= level and can_do(x, owned)}
+    # People with other equipment get another plan, but only if that changes what they can do
+    key = level, days, goal, muscle, frozenset(done & set(options)), frozenset(options)
     return once(("plan", key), lambda: cache.get(key) or make(client, spend, key, options))
 
 
 def make(client, spend, key, options):
-    level, days, goal, muscle, done = key
+    level, days, goal, muscle, done, _ = key
     _, _, low, high = GOALS[goal]
     system = SYSTEM.format(count=min(3, len(options)), sets=MOST_SETS[level], low=low, high=high)
     lines = [f'{x["id"]}: {x["name"]}, equipment: {x["gear"]}, {"done" if x["id"] in done else "NEW"}{", timed" if x["hold"] else ""}' for x in options.values()]

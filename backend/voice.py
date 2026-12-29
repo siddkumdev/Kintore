@@ -15,7 +15,7 @@ SPEAKERS = {
     "ta-IN": "aravind_ta_ads", "te-IN": "charan_te_companion", "gu-IN": "bhavik_gu_conversation",
 }
 LONGEST = 700  # a little more than the longest answer from ask.py
-FOLDER = HERE / "cache"
+FOLDER = Path(os.environ.get("VOICE_CACHE") or HERE / "cache")
 MOST_CLIPS = 4000
 
 
@@ -51,7 +51,7 @@ def make(client, spend, line, language, file):
     spend("voice")
     r = client.text_to_speech.convert(
         text=line, language_code=language, speaker=SPEAKERS[language], model=MODEL, output_audio_codec="mp3", speech_sample_rate=24000,
-        enable_preprocessing=True, request_options={"timeout_in_seconds": 15, "max_retries": 1})
+        enable_preprocessing=True, request_options={"timeout_in_seconds": 9, "max_retries": 1})  # the app stops waiting after 10
     audio = base64.b64decode(r.audios[0]) if r.audios else b""
     if not (audio[:3] == b"ID3" or len(audio) > 1 and audio[0] == 0xFF and audio[1] & 0xE0 == 0xE0):
         raise BadReply("not an MP3")

@@ -65,7 +65,7 @@ The quiz asks about training experience and does **not** ask about ethnicity. It
 | Part | Folder | Owner |
 |---|---|---|
 | Frontend | `frontend/` | Frontend teammate |
-| Sarvam calls and API | `backend/`, `server.py`, `test_server.py` | Backend teammate |
+| Sarvam calls and API | `backend/`, `api/`, `vercel.json`, `server.py`, `test_server.py` | Backend teammate |
 
 The frontend side never builds API routes. It builds what the user sees, calls the routes below, and falls back when one is missing.
 
@@ -73,15 +73,15 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## Current state
 
-- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels (in Profile), 11 languages, rest timer, light and dark mode, a drawing of the body that fills in with every rep, a word he carries and lifts, waves that move with the coach's voice, a book with a page for every finished workout, and a ghost of your last workout that you try to beat by one rep. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
+- **Works:** onboarding (language, then five questions that the 3D body acts out, then a first move to learn), 3D male and female body, 112 animated exercises, routines that fit the user's equipment (full gym, a list of what they own, or none), creating and editing your own workouts, set-by-set workout with a rep counter, daily move, streak, levels (in Profile), 11 languages, rest timer, light and dark mode, a drawing of the body that fills in with every rep, a word he carries and lifts, waves that move with the coach's voice, a book with a page for every finished workout, and a ghost of your last workout that you try to beat by one rep. A workout is saved after every set, so people can continue it after a wrong swipe or when the phone closed the page. People start each set themselves and work at their own pace: the figure learns their speed from how long a set took. Its rep count is only an estimate, so the rest screen lets them correct it. Progress is saved in the browser.
 - **Coach personality:** a friendly gym buddy who gets strict for the last three reps. All lines are in `frontend/coach.js`.
 - **Coach's voice, decided on Dec 26:** English uses `ashwin_en_sports_energetic`, chosen from 26 voices. Keep it. The voices for the other 10 languages are not decided yet, because nobody has listened to them. On Dec 28 Sarvam's speech to text understood nearly every word of all 11, so the words are right, but a test can't tell whether a voice sounds good. It understood Ashwin just as well in the other 10 languages, so one coach for every language is possible. Listen first, then change `SPEAKERS`.
-- **Backend:** all four routes are built and the app uses them. Plan, voice and ask passed their tests and a run in the app with a stand-in for Sarvam, and a short try with the real key on Dec 26 worked: 3 workouts, 2 voice clips and 1 answer, each in under a second. **Not every muscle and language has been tried.** Run `python -m backend.check` before you call them working, and listen to the 11 clips it saves: only the English voice has been heard and approved.
-- **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed request is enough. The voice tries Sarvam again after 20 seconds, but plans stay with the app until it is reloaded.
+- **Backend:** all four routes are built and the app uses them. On Dec 29 `python -m backend.check` ran with the real key: plans for all 11 muscles, 11 voices, 3 questions and a photo, each answered in under a second. Listen to the 11 clips it saves: only the English voice has been heard and approved.
+- **When Sarvam fails:** the app picks the exercises itself and uses the phone's own voice, which may not speak every language. One failed request is enough, and after 20 seconds the app tries Sarvam again.
 - **Used Sarvam so far:** `sarvam-105b` translated the app's text into 10 languages. Nobody who speaks them has checked it yet.
 - **Scan a machine:** Gemma 4 (`gemma4`, Token Factory) names the machine in under a second, then the photo turns into our 3D version. In a test on 11 photos at 3 qualities it got 29 of 33 right, so the user can always correct it. It can show 25 kinds of equipment. The 3D machine is ours, not a copy of the one in the photo.
 - **Public link:** https://siddkumdev.github.io/Kintore/ is for people to review the design. GitHub Pages serves it from `main`, so every push updates it. The root `index.html` sends visitors to `frontend/`. It has no backend: plans come from the app, the phone's own voice speaks, and asking and scanning say they can't answer. Tested at phone size on Dec 27, not on a real phone.
-- **Missing:** the Android app, and a live link with the backend for the judges.
+- **Missing:** the Android app, and a live link with the backend for the judges. Everything for Vercel is ready: import the repository there, add `SARVAM_API_KEY` and deploy.
 
 ## How the 3D figure works
 
@@ -113,7 +113,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 
 ## How the backend works
 
-`server.py` serves the app and hands each request to a file in `backend/`. It needs only Python and `sarvamai`.
+`server.py` serves the app and hands each request to a file in `backend/`. It needs only Python and `sarvamai`. On Vercel, `api/index.py` does the same for `/api/`, and Vercel serves `frontend/` itself. `vercel.json` has the settings.
 
 | File | Job |
 |---|---|
@@ -145,11 +145,7 @@ Request:
 - `muscle`: `chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `core`, `back`, `glutes`, `quads`, `hamstrings` or `calves`
 - `equipment`: `null` for a full gym, otherwise what the user owns, as keys of `KIT` in `frontend/exercises.js`. `[]` means no equipment
 
-**The backend doesn't read `equipment` yet.** The app already sends it and drops every exercise the user can't do, so at home the AI's plan is often too short and the app picks instead. To fix it:
-
-1. Add `needs` and `home` to `backend/export.mjs`.
-2. In `plan.py`, only offer what fits. `canDo(exercise, equipment)` in `frontend/plan.js` is the rule.
-3. Add `equipment` to the cache key, or people with different equipment get each other's plans.
+The model only gets exercises the user has the equipment for. `can_do()` in `plan.py` must stay the same rule as `canDo()` in `frontend/plan.js`, and a test checks that.
 
 `done` is optional: the ids the user already did, so the plan can favour new ones: `"done": ["lat-pulldown"]`.
 
@@ -195,7 +191,9 @@ Request: `{ "exercise": "Arnold press", "question": "How do I make this harder?"
 
 Response: `{ "answer": "..." }`, two or three short sentences, so it can also be read aloud.
 
-`question` can be up to 300 characters. `exercise` is the English name from `exercises.js`. The coach refuses questions that are not about the exercise. For pain or injury, it tells the user to stop and see a professional.
+`question` can be up to 300 characters. `exercise` is the English name from `exercises.js`. The coach refuses questions that are not about the exercise.
+
+**Pain gets a fixed answer.** The model first decides only one thing: does this message mention pain, an injury or an illness? If so, the answer is always `SEE_A_DOCTOR` from `ask.py`, in our own words. On Dec 29 a test showed why: when the model wrote that answer itself, it gave exercise tips for pain in 6 of the 10 Indian languages. Never merge the two steps again.
 
 ### Backend must
 

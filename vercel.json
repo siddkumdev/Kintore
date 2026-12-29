@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "frontend",
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
+  "functions": { "api/index.py": { "maxDuration": 60, "excludeFiles": "{docs/**,design/**,frontend/models/**,frontend/vendor/**,frontend/lang/**,test_server.py}" } }
+}

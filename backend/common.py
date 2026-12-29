@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 _data = json.loads((HERE / "exercises.json").read_text("utf8"))
 MUSCLES = _data["muscles"]
+EQUIPMENT = _data["equipment"]
 EXERCISES = _data["exercises"]
 LANGUAGES = {"en-IN": "English", "hi-IN": "Hindi", "bn-IN": "Bengali", "kn-IN": "Kannada", "ml-IN": "Malayalam", "mr-IN": "Marathi",
              "od-IN": "Odia", "pa-IN": "Punjabi", "ta-IN": "Tamil", "te-IN": "Telugu", "gu-IN": "Gujarati"}
@@ -99,7 +100,7 @@ LIMITS = {
     #        one visitor        everyone
     #        minute  day        minute  day
     "chat":  ((25,   300),      (55,    3000)),
-    "voice": ((45,   1500),     (140,   8000)),
+    "voice": ((90,   1500),     (140,   8000)),  # the app asks for all lines of a set at once
     "scan":  ((8,    80),       (45,    800)),
 }
 

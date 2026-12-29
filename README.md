@@ -34,7 +34,9 @@ node --test
 
 ## Put it online
 
-Any host that runs Python works. Install with `pip install -r requirements.txt`, start with `python server.py`, and set these environment variables:
+**On Vercel:** [import the repository](https://vercel.com/new), add `SARVAM_API_KEY` under Environment Variables and press Deploy. `vercel.json` has all other settings.
+
+**On any other host that runs Python:** install with `pip install -r requirements.txt`, start with `python server.py`, and set these environment variables:
 
 | Variable | Value |
 |---|---|
@@ -62,11 +64,17 @@ Every visitor has a limit per minute and per day, and so does everyone together,
 - Every finished workout becomes a numbered page of your own anatomy book, and a picture you can share.
 - English and 10 Indian languages. Sarvam 105B translated the text.
 
-## Built, but only tried briefly with a real key
+## How it uses Sarvam
 
-- Sarvam 105B picks the exercises for a ready-made workout from your quiz answers, new ones first.
-- Bulbul speaks the voice coach's lines in 11 languages. If it can't, your phone's own voice takes over.
-- "Ask the coach" answers questions about the exercise you are doing, in your language.
+| Product | What it does in Kintore |
+|---|---|
+| Sarvam 105B | Picks the exercises for a ready-made workout from your quiz answers and your equipment, new ones first. Answers questions about the exercise you are doing, in your language. Translated the app into 10 Indian languages. |
+| Bulbul v4 | The voice coach in your headphones, in 11 languages. If it can't answer, your phone's own voice takes over. |
+| Gemma 4 on Token Factory | Names the gym machine in your photo. |
+
+The app checks everything the models send back. Exercises come from our own list, sets and reps have to be in a safe range, and a message about pain always gets the same answer: stop, and ask a doctor or a physiotherapist.
+
+Still open: nobody who speaks the 10 Indian languages has checked the translations or listened to those voices yet.
 
 ## Working on it
 

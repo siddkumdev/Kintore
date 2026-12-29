@@ -168,6 +168,10 @@ test("the home screen knows what today is about", () => {
   assert.deepEqual(plan(3, { lit: { quads: before } }), ["next", "chest", undefined]);
   assert.equal(plan(3, { lit: on("2026-12-10", "legs") })[0], "back");
   assert.equal(plan(3, { lit: on(before, "legs"), trainedDays: ["2026-12-21", "2026-12-23", before] })[0], "rest");
+  // A week of five ends with the full body, and starts over on Monday
+  const four = { lit: { ...on("2026-12-22", "legs"), ...on("2026-12-23", "chest"), ...on("2026-12-24", "back"), ...on(before, "shoulders") }, trainedDays: ["2026-12-22", "2026-12-23", "2026-12-24", before] };
+  assert.deepEqual(plan(5, four), ["done", "full", "shoulders"]);
+  assert.equal(plan(5, four, new Date(2026, 11, 28, 12))[1], "legs");
   // A streak is only at risk in the evening, and only until something is done
   assert.equal(plan(3, { days: [before] }, night)[0], "risk");
   assert.equal(plan(3, { days: [before] })[0], "first");

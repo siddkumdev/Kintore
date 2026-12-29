@@ -10,7 +10,6 @@ import tempfile
 import threading
 import unittest
 from functools import partial
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace as Obj
 from unittest import mock
@@ -65,7 +64,7 @@ class Api(unittest.TestCase):
         patch = mock.patch.dict(server.ROUTES, {"/api/voice": (spoken, server.ROUTES["/api/voice"][1])})
         patch.start()
         self.addCleanup(patch.stop)
-        self.http = ThreadingHTTPServer(("127.0.0.1", 0), partial(app, directory=server.ROOT / "frontend"))
+        self.http = server.Server(("127.0.0.1", 0), partial(app, directory=server.ROOT / "frontend"))
         threading.Thread(target=self.http.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.addCleanup(self.http.server_close)
         self.addCleanup(self.http.shutdown)
@@ -135,6 +134,13 @@ class Api(unittest.TestCase):
         self.assertEqual([x["id"] for x in got], ["lateral-raise", "front-raise"])
         self.assertNotIn("arnold-press", self.sarvam.calls[0]["messages"][1]["content"])
 
+    def test_plan_only_has_moves_for_the_equipment_people_have(self):
+        self.sarvam.replies = [GOOD, GOOD, '[{"id":"shoulder-tap"},{"id":"arnold-press"},{"id":"y-raise"}]']
+        self.assertEqual(self.send("/api/plan", {**PLAN, "equipment": None})[0], 200)
+        # Without equipment that same reply can't be used, and the next one loses its dumbbell move
+        self.assertEqual([x["id"] for x in self.send("/api/plan", {**PLAN, "equipment": []})[1]], ["shoulder-tap", "y-raise"])
+        self.assertNotIn("Dumbbells", self.sarvam.calls[-1]["messages"][1]["content"])
+
     def test_plan_puts_new_exercises_first(self):
         self.sarvam.replies = [GOOD]
         _, got = self.send("/api/plan", {**PLAN, "done": ["arnold-press"]})
@@ -156,7 +162,7 @@ class Api(unittest.TestCase):
 
     def test_wrong_input_never_reaches_sarvam(self):
         wrong = {
-            "/api/plan": [{**PLAN, **w} for w in ({"level": 3}, {"level": True}, {"level": "1"}, {"days": 1}, {"days": 6}, {"goal": "abs"}, {"goal": []}, {"muscle": "tail"}, {"done": "x"}, {"done": [1]}, {"done": ["x"] * 501})],
+            "/api/plan": [{**PLAN, **w} for w in ({"level": 3}, {"level": True}, {"level": "1"}, {"days": 1}, {"days": 6}, {"goal": "abs"}, {"goal": []}, {"muscle": "tail"}, {"done": "x"}, {"done": [1]}, {"done": ["x"] * 501}, {"equipment": "band"}, {"equipment": ["sofa"]}, {"equipment": [["band"]]})],
             "/api/voice": [{**VOICE, **w} for w in ({"text": ""}, {"text": " .. "}, {"text": 5}, {"text": "a" * 701}, {"language": "fr-FR"}, {"language": None})],
             "/api/ask": [{**ASK, **w} for w in ({"exercise": "Nap"}, {"question": ""}, {"question": "a" * 301}, {"level": -1}, {"language": "en"})],
             "/api/scan": [{"image": i} for i in ("https://example.com/a.jpg", "data:image/jpeg;base64,aGVsbG8=", "data:image/jpeg;base64,@@", 5)],
@@ -199,14 +205,24 @@ class Api(unittest.TestCase):
             self.assertEqual(speaker.split("_")[1], {"od-IN": "or"}.get(language, language[:2]))
 
     def test_ask_answers_as_plain_text_and_remembers(self):
-        self.sarvam.replies = ["**Slow down** the way down.\n- Take 3 seconds."]
+        self.sarvam.replies = ["OK", "**Slow down** the way down.\n- Take 3 seconds."]
         self.assertEqual(self.send("/api/ask", ASK), (200, {"answer": "Slow down the way down. Take 3 seconds."}))
         self.assertEqual(self.send("/api/ask", ASK)[0], 200)
-        self.assertEqual(len(self.sarvam.calls), 1)
-        self.assertNotIn(ASK["question"], self.sarvam.calls[0]["messages"][0]["content"])
+        self.assertEqual(len(self.sarvam.calls), 2)  # is it about pain, then the answer
+        for call in self.sarvam.calls:
+            self.assertNotIn(ASK["question"], call["messages"][0]["content"])
+
+    def test_ask_answers_pain_with_our_own_words(self):
+        self.sarvam.replies = ["STOP", "I think it is fine.", "Stop."]
+        self.assertEqual(self.send("/api/ask", {**ASK, "question": "My shoulder hurts"}), (200, {"answer": ask.SEE_A_DOCTOR["en-IN"]}))
+        self.assertEqual(self.send("/api/ask", {**ASK, "question": "कंधे में दर्द है", "language": "hi-IN"}), (200, {"answer": ask.SEE_A_DOCTOR["hi-IN"]}))
+        self.assertEqual(len(self.sarvam.calls), 3)  # nobody asked for exercise tips
+        self.sarvam.replies = ["Maybe.", "Maybe."]
+        self.assertEqual(self.send("/api/ask", ASK)[0], 502)  # no answer without a clear OK
+        self.assertEqual(set(ask.SEE_A_DOCTOR), set(common.LANGUAGES))
 
     def test_ask_answers_in_the_right_script(self):
-        self.sarvam.replies = ["Go slower.", "धीरे-धीरे नीचे लाओ।"]
+        self.sarvam.replies = ["OK", "Go slower.", "धीरे-धीरे नीचे लाओ।"]
         self.assertEqual(self.send("/api/ask", {**ASK, "language": "hi-IN"}), (200, {"answer": "धीरे-धीरे नीचे लाओ।"}))
 
     def test_long_answers_end_with_a_whole_sentence(self):
@@ -296,6 +312,13 @@ class Copy(unittest.TestCase):
         root = server.ROOT / "backend"
         now = subprocess.run(["node", root / "export.mjs", "--print"], capture_output=True, check=True).stdout.decode("utf8")
         self.assertEqual(json.loads(now), json.loads((root / "exercises.json").read_text("utf8")), "run: node backend/export.mjs")
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_equipment_rule_matches_the_app(self):
+        kits = [None, [], *([k] for k in common.EQUIPMENT), ["barbell", "rack"], ["dumbbells", "incline"], common.EQUIPMENT]
+        code = "import { LIST, canDo } from './frontend/plan.js'; console.log(JSON.stringify(%s.map((kit) => LIST.filter((x) => canDo(x, kit)).map((x) => x.id))))" % json.dumps(kits)
+        app = json.loads(subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, check=True, cwd=server.ROOT).stdout)
+        self.assertEqual(app, [[x["id"] for x in common.EXERCISES if plan.can_do(x, kit)] for kit in kits])
 
 
 if __name__ == "__main__":

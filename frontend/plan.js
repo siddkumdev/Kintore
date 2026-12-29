@@ -148,15 +148,16 @@ export const glow = (day, now = new Date()) => {
 };
 
 // What today is about, for the home screen. `next` is the workout whose muscles rested longest, `last` the one just finished.
-// shortcut: goes by muscles, so the full-body day of a 5-day week is never suggested; save finished routines if people miss it
 export function dayPlan({ days: goal }, { lit = {}, days = [], trainedDays = [] }, now = new Date()) {
   const rested = (k) => ROUTINES[k].areas.map((a) => lit[a] ?? "").sort().at(-1);
-  const next = WEEKS[goal].reduce((a, b) => (rested(b) < rested(a) ? b : a));
+  const done = daysThisWeek(trainedDays, now);
+  // Full body never has the most rested muscles, so in a 5-day week it's simply the last day
+  const next = goal === 5 && done === 4 ? "full" : WEEKS[goal].reduce((a, b) => (rested(b) < rested(a) ? b : a));
   const latest = Object.values(lit).sort().at(-1);
   // Full body first, because it includes every muscle of a shoulder day
   const last = latest && Object.keys(ROUTINES).reverse().find((k) => ROUTINES[k].areas.every((a) => lit[a] === latest));
   const mood = now.getHours() >= 18 && streak(days, now) && !days.includes(dayKey(now)) ? "risk"
-    : daysThisWeek(trainedDays, now) >= goal ? "rest"
+    : done >= goal ? "rest"
     : !latest ? "first"
     : !glow(latest, now) ? "back"
     : last && last !== next ? "done" : "next";

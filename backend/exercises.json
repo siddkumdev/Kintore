@@ -12,6 +12,19 @@
   "hamstrings",
   "calves"
  ],
+ "equipment": [
+  "dumbbells",
+  "band",
+  "barbell",
+  "kettlebell",
+  "rack",
+  "bench",
+  "incline",
+  "bar",
+  "dip",
+  "rope",
+  "wheel"
+ ],
  "exercises": [
   {
    "id": "back-squat",
@@ -31,7 +44,12 @@
     "adductors",
     "hamstrings",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "front-squat",
@@ -52,7 +70,12 @@
     "hamstrings",
     "lower back",
     "abs"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "goblet-squat",
@@ -72,7 +95,11 @@
     "adductors",
     "hamstrings",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "dumbbells|kettlebell"
+   ],
+   "home": false
   },
   {
    "id": "bodyweight-squat",
@@ -92,7 +119,9 @@
     "adductors",
     "hamstrings",
     "lower back"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "leg-press",
@@ -112,7 +141,11 @@
     "adductors",
     "hamstrings",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "hack-squat",
@@ -132,7 +165,11 @@
     "adductors",
     "hamstrings",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "leg-extension",
@@ -148,7 +185,11 @@
    "hold": 0,
    "works": [
     "quads"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "lunge",
@@ -167,7 +208,11 @@
     "glutes",
     "hamstrings",
     "adductors"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "reverse-lunge",
@@ -186,7 +231,9 @@
     "glutes",
     "hamstrings",
     "adductors"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "split-squat",
@@ -205,7 +252,11 @@
     "glutes",
     "hamstrings",
     "adductors"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "step-up",
@@ -224,7 +275,9 @@
     "glutes",
     "hamstrings",
     "calves"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "wall-sit",
@@ -241,7 +294,9 @@
    "works": [
     "quads",
     "glutes"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "jump-squat",
@@ -260,7 +315,9 @@
     "glutes",
     "calves",
     "hamstrings"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "deadlift",
@@ -282,7 +339,11 @@
     "forearms",
     "quads",
     "lats"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "romanian-deadlift",
@@ -302,7 +363,11 @@
     "lower back",
     "traps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "sumo-deadlift",
@@ -324,7 +389,11 @@
     "forearms",
     "adductors",
     "quads"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "dumbbell-rdl",
@@ -344,7 +413,11 @@
     "lower back",
     "traps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "kettlebell-swing",
@@ -366,7 +439,11 @@
     "forearms",
     "shoulders",
     "abs"
-   ]
+   ],
+   "needs": [
+    "kettlebell"
+   ],
+   "home": false
   },
   {
    "id": "good-morning",
@@ -384,7 +461,12 @@
     "hamstrings",
     "glutes",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "hip-thrust",
@@ -402,7 +484,12 @@
     "glutes",
     "hamstrings",
     "quads"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "bench"
+   ],
+   "home": false
   },
   {
    "id": "glute-bridge",
@@ -419,7 +506,9 @@
    "works": [
     "glutes",
     "hamstrings"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "leg-curl",
@@ -436,7 +525,11 @@
    "works": [
     "hamstrings",
     "calves"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "hamstring-bridge",
@@ -453,7 +546,9 @@
    "works": [
     "hamstrings",
     "glutes"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "bodyweight-good-morning",
@@ -471,7 +566,9 @@
     "hamstrings",
     "glutes",
     "lower back"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "sliding-leg-curl",
@@ -489,7 +586,9 @@
     "hamstrings",
     "glutes",
     "calves"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "nordic-curl",
@@ -506,7 +605,9 @@
    "works": [
     "hamstrings",
     "glutes"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "back-extension",
@@ -524,7 +625,11 @@
     "lower back",
     "glutes",
     "hamstrings"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "calf-raise",
@@ -540,7 +645,9 @@
    "hold": 0,
    "works": [
     "calves"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "seated-calf-raise",
@@ -556,7 +663,11 @@
    "hold": 0,
    "works": [
     "calves"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "hip-abduction",
@@ -574,7 +685,11 @@
     "glute_med",
     "tfl",
     "glute_max"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "hip-adduction",
@@ -590,7 +705,11 @@
    "hold": 0,
    "works": [
     "adductors"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "glute-kickback",
@@ -607,7 +726,11 @@
    "works": [
     "glute_max",
     "hamstrings"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "bench-press",
@@ -625,7 +748,13 @@
     "chest",
     "triceps",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "bench",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "incline-bench",
@@ -644,7 +773,13 @@
     "pec_mid",
     "delt_front",
     "triceps"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "incline",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "dumbbell-bench",
@@ -662,7 +797,12 @@
     "chest",
     "triceps",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "bench"
+   ],
+   "home": false
   },
   {
    "id": "incline-dumbbell",
@@ -681,7 +821,12 @@
     "pec_mid",
     "delt_front",
     "triceps"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "incline"
+   ],
+   "home": false
   },
   {
    "id": "dumbbell-fly",
@@ -699,7 +844,12 @@
     "chest",
     "delt_front",
     "biceps"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "bench"
+   ],
+   "home": false
   },
   {
    "id": "chest-press",
@@ -717,7 +867,11 @@
     "chest",
     "triceps",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "pec-deck",
@@ -734,7 +888,11 @@
    "works": [
     "chest",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "cable-crossover",
@@ -752,7 +910,11 @@
     "chest",
     "pec_lower",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "push-up",
@@ -771,7 +933,9 @@
     "triceps",
     "delt_front",
     "abs"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "incline-push-up",
@@ -789,7 +953,9 @@
     "chest",
     "triceps",
     "delt_front"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "knee-push-up",
@@ -808,7 +974,9 @@
     "triceps",
     "delt_front",
     "abs"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "decline-push-up",
@@ -828,7 +996,9 @@
     "triceps",
     "delt_front",
     "abs"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "floor-press",
@@ -846,7 +1016,11 @@
     "chest",
     "triceps",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": true
   },
   {
    "id": "floor-fly",
@@ -864,7 +1038,11 @@
     "chest",
     "delt_front",
     "biceps"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": true
   },
   {
    "id": "dip",
@@ -883,7 +1061,11 @@
     "pec_lower",
     "chest",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "dip"
+   ],
+   "home": false
   },
   {
    "id": "pullover",
@@ -903,7 +1085,12 @@
     "serratus_1",
     "serratus_2",
     "triceps"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "bench"
+   ],
+   "home": false
   },
   {
    "id": "pull-up",
@@ -923,7 +1110,11 @@
     "upper back",
     "trap_lower",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "bar"
+   ],
+   "home": false
   },
   {
    "id": "chin-up",
@@ -942,7 +1133,11 @@
     "lats",
     "upper back",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "bar"
+   ],
+   "home": false
   },
   {
    "id": "lat-pulldown",
@@ -962,7 +1157,11 @@
     "upper back",
     "trap_lower",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "seated-row",
@@ -982,7 +1181,11 @@
     "traps",
     "biceps",
     "delt_rear"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "barbell-row",
@@ -1003,7 +1206,11 @@
     "biceps",
     "delt_rear",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "bent-over-row",
@@ -1024,7 +1231,11 @@
     "biceps",
     "delt_rear",
     "lower back"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "band-row",
@@ -1044,7 +1255,11 @@
     "traps",
     "biceps",
     "delt_rear"
-   ]
+   ],
+   "needs": [
+    "band"
+   ],
+   "home": false
   },
   {
    "id": "superman",
@@ -1063,7 +1278,9 @@
     "glutes",
     "hamstrings",
     "delt_rear"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "reverse-snow-angel",
@@ -1082,7 +1299,9 @@
     "traps",
     "delt_rear",
     "lats"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "dumbbell-row",
@@ -1102,7 +1321,12 @@
     "traps",
     "biceps",
     "delt_rear"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "bench"
+   ],
+   "home": false
   },
   {
    "id": "face-pull",
@@ -1121,7 +1345,11 @@
     "upper back",
     "trap_mid",
     "trap_lower"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "straight-arm-pulldown",
@@ -1139,7 +1367,11 @@
     "lats",
     "triceps",
     "abs"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "shrug",
@@ -1157,7 +1389,11 @@
     "trap_upper",
     "traps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "inverted-row",
@@ -1177,7 +1413,12 @@
     "traps",
     "biceps",
     "delt_rear"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "overhead-press",
@@ -1195,7 +1436,11 @@
     "shoulders",
     "triceps",
     "trap_upper"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "dumbbell-shoulder-press",
@@ -1213,7 +1458,12 @@
     "shoulders",
     "triceps",
     "trap_upper"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "incline"
+   ],
+   "home": false
   },
   {
    "id": "arnold-press",
@@ -1231,7 +1481,12 @@
     "shoulders",
     "triceps",
     "trap_upper"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "incline"
+   ],
+   "home": false
   },
   {
    "id": "standing-press",
@@ -1250,7 +1505,11 @@
     "triceps",
     "trap_upper",
     "abs"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "band-press",
@@ -1268,7 +1527,11 @@
     "shoulders",
     "triceps",
     "trap_upper"
-   ]
+   ],
+   "needs": [
+    "band"
+   ],
+   "home": false
   },
   {
    "id": "band-pull-apart",
@@ -1286,7 +1549,11 @@
     "delt_rear",
     "upper back",
     "trap_mid"
-   ]
+   ],
+   "needs": [
+    "band"
+   ],
+   "home": false
   },
   {
    "id": "shoulder-tap",
@@ -1305,7 +1572,9 @@
     "abs",
     "obliques",
     "triceps"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "y-raise",
@@ -1325,7 +1594,9 @@
     "trap_lower",
     "trap_mid",
     "upper back"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "lateral-raise",
@@ -1344,7 +1615,11 @@
     "delt_front",
     "delt_rear",
     "trap_upper"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "front-raise",
@@ -1362,7 +1637,11 @@
     "delt_front",
     "pec_upper",
     "delt_side"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "rear-delt-fly",
@@ -1380,7 +1659,11 @@
     "delt_rear",
     "upper back",
     "trap_mid"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "upright-row",
@@ -1398,7 +1681,11 @@
     "delt_side",
     "traps",
     "biceps"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "pike-push-up",
@@ -1416,7 +1703,9 @@
     "shoulders",
     "triceps",
     "trap_upper"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "barbell-curl",
@@ -1433,7 +1722,11 @@
    "works": [
     "biceps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "barbell"
+   ],
+   "home": false
   },
   {
    "id": "dumbbell-curl",
@@ -1450,7 +1743,11 @@
    "works": [
     "biceps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "hammer-curl",
@@ -1468,7 +1765,11 @@
     "biceps",
     "brachialis",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "band-curl",
@@ -1485,7 +1786,11 @@
    "works": [
     "biceps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "band"
+   ],
+   "home": false
   },
   {
    "id": "hand-resisted-curl",
@@ -1503,7 +1808,9 @@
     "biceps",
     "brachialis",
     "forearms"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "towel-curl",
@@ -1521,7 +1828,9 @@
     "biceps",
     "brachialis",
     "forearms"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "incline-curl",
@@ -1538,7 +1847,12 @@
    "works": [
     "biceps",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "dumbbells",
+    "incline"
+   ],
+   "home": false
   },
   {
    "id": "preacher-curl",
@@ -1556,7 +1870,12 @@
     "biceps",
     "brachialis",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "cable-pushdown",
@@ -1572,7 +1891,11 @@
    "hold": 0,
    "works": [
     "triceps"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "rope-pushdown",
@@ -1588,7 +1911,11 @@
    "hold": 0,
    "works": [
     "triceps"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "overhead-extension",
@@ -1604,7 +1931,11 @@
    "hold": 0,
    "works": [
     "triceps"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "skull-crusher",
@@ -1620,7 +1951,12 @@
    "hold": 0,
    "works": [
     "triceps"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "bench"
+   ],
+   "home": false
   },
   {
    "id": "close-grip-bench",
@@ -1638,7 +1974,13 @@
     "triceps",
     "chest",
     "delt_front"
-   ]
+   ],
+   "needs": [
+    "barbell",
+    "bench",
+    "rack"
+   ],
+   "home": false
   },
   {
    "id": "kickback",
@@ -1655,7 +1997,11 @@
    "works": [
     "triceps",
     "delt_rear"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "bench-dip",
@@ -1673,7 +2019,9 @@
     "triceps",
     "chest",
     "delt_front"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "floor-dip",
@@ -1691,7 +2039,9 @@
     "triceps",
     "delt_front",
     "chest"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "diamond-push-up",
@@ -1710,7 +2060,9 @@
     "chest",
     "delt_front",
     "abs"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "wrist-curl",
@@ -1726,7 +2078,11 @@
    "hold": 0,
    "works": [
     "forearms"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "towel-wring",
@@ -1742,7 +2098,9 @@
    "hold": 30,
    "works": [
     "forearms"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "fist-squeeze",
@@ -1759,7 +2117,9 @@
    "works": [
     "forearms",
     "delt_front"
-   ]
+   ],
+   "needs": [],
+   "home": true
   },
   {
    "id": "plank",
@@ -1778,7 +2138,9 @@
     "obliques",
     "shoulders",
     "quads"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "side-plank",
@@ -1796,7 +2158,9 @@
     "obliques",
     "abs",
     "glute_med"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "crunch",
@@ -1813,7 +2177,9 @@
    "works": [
     "abs",
     "obliques"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "sit-up",
@@ -1831,7 +2197,9 @@
     "abs",
     "obliques",
     "rectus_femoris"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "leg-raise",
@@ -1849,7 +2217,9 @@
     "abs_4",
     "abs",
     "rectus_femoris"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "hanging-leg-raise",
@@ -1868,7 +2238,11 @@
     "abs",
     "obliques",
     "forearms"
-   ]
+   ],
+   "needs": [
+    "bar"
+   ],
+   "home": false
   },
   {
    "id": "cable-crunch",
@@ -1885,7 +2259,11 @@
    "works": [
     "abs",
     "obliques"
-   ]
+   ],
+   "needs": [
+    "gym"
+   ],
+   "home": false
   },
   {
    "id": "russian-twist",
@@ -1902,7 +2280,11 @@
    "works": [
     "obliques",
     "abs"
-   ]
+   ],
+   "needs": [
+    "dumbbells|kettlebell"
+   ],
+   "home": false
   },
   {
    "id": "bicycle-crunch",
@@ -1920,7 +2302,9 @@
     "obliques",
     "abs",
     "rectus_femoris"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "dead-bug",
@@ -1937,7 +2321,9 @@
    "works": [
     "abs",
     "obliques"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "mountain-climber",
@@ -1957,7 +2343,9 @@
     "shoulders",
     "quads",
     "rectus_femoris"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "ab-wheel",
@@ -1976,7 +2364,11 @@
     "lats",
     "obliques",
     "shoulders"
-   ]
+   ],
+   "needs": [
+    "wheel"
+   ],
+   "home": false
   },
   {
    "id": "bird-dog",
@@ -1995,7 +2387,9 @@
     "glutes",
     "delt_front",
     "abs"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "jumping-jack",
@@ -2015,7 +2409,9 @@
     "adductors",
     "glute_med",
     "quads"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "high-knees",
@@ -2034,7 +2430,9 @@
     "quads",
     "abs",
     "glutes"
-   ]
+   ],
+   "needs": [],
+   "home": false
   },
   {
    "id": "farmers-carry",
@@ -2054,7 +2452,11 @@
     "abs",
     "obliques",
     "calves"
-   ]
+   ],
+   "needs": [
+    "dumbbells"
+   ],
+   "home": false
   },
   {
    "id": "jump-rope",
@@ -2073,7 +2475,11 @@
     "forearms",
     "shoulders",
     "quads"
-   ]
+   ],
+   "needs": [
+    "rope"
+   ],
+   "home": false
   }
  ]
 }
