@@ -99,7 +99,7 @@ Stay in your own folder. If a change needs the other side, agree on it first, th
 | `frontend/ink.js` | How the 3D parts are drawn: black ink lines on white. Equipment turns into white lines on black under water and in dark mode |
 | `frontend/sea.js` | The paper, the black water and its waves behind every page. Its waves must stay the same as `under()` in `ink.js`, and `sea.test.js` checks that |
 | `frontend/stage.js` | The figure, its colours and the camera. `to` is where the picture belongs on the page |
-| `frontend/carry.js` | How he carries and lifts the word: a pose for every streak and every muscle, and what happens when it lands |
+| `frontend/carry.js` | How he carries and lifts the word: a pose for every streak and every muscle, which letters his hands hold, and what happens when it lands |
 | `frontend/word.js` | The 3D letters of that word |
 | `frontend/page.js` | The picture people share after a workout |
 | `frontend/voice.js` | Plays the coach, and measures how loud he is for the waves |

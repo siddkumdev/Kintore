@@ -11,6 +11,7 @@ const { Vector3 } = await import("three");
 const { BY_ID } = await import("./exercises.js");
 const { AREAS } = await import("./plan.js");
 const { LIFTS, WAYS } = await import("./carry.js");
+const { hold } = await import("./word.js");
 
 function figure(sex) {
   const read = (f) => readFileSync(new URL(`models/${sex}.${f}`, import.meta.url));
@@ -99,6 +100,16 @@ for (const sex of ["male", "female"]) test(`the ${sex} figure lifts the word wit
     const at = rig.carry("chest", new Vector3(...p.bar)), near = Math.min(...["l", "r"].map((s) => Math.abs(rig.at[`hand_${s}`].y - at.y)));
     assert.ok(near < 0.16, `pose ${i}: his nearest hand is ${(near * 100).toFixed(0)} cm from the word`);
   }
+});
+
+test("his hands hold a letter, not the air next to it", () => {
+  // Like DAY, 1 m wide: a flat D, a gap, the two feet of an A, and a Y that only touches the ground in the middle
+  const low = Array.from({ length: 100 }, (_, i) => (i < 32 || (i > 35 && i < 45) || (i > 53 && i < 63) || (i > 74 && i < 86) ? 0 : i < 70 ? 0.2 : 0.45));
+  const [left] = hold(low, 1, -0.37), [right, up] = hold(low, 1, 0.37);
+  assert.ok(Math.abs(left + 0.37) < 0.01, `the D is right there, but he holds ${left}`);
+  assert.ok(right > 0.27 && right < 0.33 && up === 0, `the foot of the Y is at 0.30, not at ${right}`);
+  // Letters that start higher get a higher hand
+  assert.equal(hold(low.map((v) => v + 0.05), 1, 0.37)[1], 0.05);
 });
 
 test("people can tell the two figures apart", () => {

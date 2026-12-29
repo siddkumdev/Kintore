@@ -19,7 +19,7 @@ const GIVE = { hip: [0, 0.56, -0.19], pitch: 33, head: -12 };
 // How he carries it
 export const WEAK = 0, BOTH = 1, EASY = 2, TROPHY = 3;
 export const WAYS = [
-  { ...OVER, hip: [0.015, 0.83, -0.075], pitch: 15, head: 14, tip: -3, side: -2, arm: arm(0.37, 1.77, -0.03, [1, -0.45, 0]), bar: [0, 1.755, -0.03] },
+  { ...OVER, hip: [0.015, 0.83, -0.075], pitch: 15, head: 14, tip: -3, side: -2, arm: arm(0.37, 1.77, -0.06, [1, -0.45, 0]), bar: [0, 1.755, -0.03] },
   OVER,
   { ...HOLD, arm: { frame: "h", g: [0.185, 1.045, 0.035], pole: [1, 0.1, -0.5], fd: [-0.5, -0.45, 0.75], thumb: [0, 0.6, -0.8] }, bar: [-0.02, 1.985, -0.03], R: { arm: ONE } },
   UP,
@@ -28,13 +28,13 @@ export const WAYS = [
 const FLEXED = { u: [0.95, 0.10, 0.12], f: [-0.15, 1, 0.1], e: 118, thumb: [-0.2, 0.2, -1], curl: 1, wrist: -20 }, OPEN = { u: [0.92, -0.2, 0.2], f: [0, 0.6, 0.8], e: 40, thumb: [-0.2, 0.4, -1], curl: 0.6 };
 export const LIFTS = {
   // The chest brings the arms together, so he squeezes the word between his hands
-  chest: [{ ...HOLD, arm: beside(0.43) }, { ...HOLD, arm: beside(0.25), wide: 0.58, head: 8 }],
+  chest: [{ ...HOLD, arm: beside(0.43), beside: true }, { ...HOLD, arm: beside(0.25), beside: true, wide: 0.58, head: 8 }],
   shoulders: [HOLD, UP],
   // One hand holds the word up while the other shows off
   biceps: [{ ...WAYS[EASY], arm: OPEN, tip: 5 }, { ...WAYS[EASY], arm: FLEXED, tip: -3, side: -3 }],
   triceps: [{ ...UP, arm: arm(0.26, 1.78, -0.21, [0.45, 1, 0.75]), bar: [0, 1.78, -0.21] }, { ...UP, arm: arm(0.26, 1.985, -0.05, [0.45, 1, 0.75]), bar: [0, 1.985, -0.05] }],
   forearms: [{ ...OVER, arm: { ...OVER.arm, wrist: -28 }, bar: [0, 1.785, -0.03] }, { ...OVER, arm: { ...OVER.arm, wrist: 26 }, bar: [0, 1.865, -0.03] }],
-  core: [{ ...OVER, side: -11, tip: -5, hip: [0.05, 0.95, 0] }, { ...OVER, side: 11, tip: 5, hip: [-0.05, 0.95, 0] }],
+  core: [{ ...OVER, side: -8, tip: -3, hip: [-0.05, 0.95, 0] }, { ...OVER, side: 8, tip: 3, hip: [0.05, 0.95, 0] }],
   back: [UP, { ...HOLD, arm: arm(0.45, 1.56, -0.06, [0.5, -1, -0.5]), bar: [0, 1.56, -0.03], spine: -5 }],
   quads: [OVER, { ...OVER, ...GIVE }],
   glutes: [OVER, { ...OVER, ...GIVE, hip: [0, 0.58, -0.24], pitch: 42 }],
@@ -99,13 +99,24 @@ export class Carry {
   get name() { return this.area ?? this.how; }
   pose(dt) {
     const { area, how, stage } = this, s = stage.uniforms.time.value, w = WAYS[how];
-    if (area) return pose(mix(...LIFTS[area], stage.still ? 1 : (1 - Math.cos((this.rep += dt) * Math.PI / 0.85)) / 2));
-    // His hands go to the edges of a narrow word
-    const [x, y, z] = w.arm.g, hold = how === EASY ? w.arm : { ...w.arm, g: [Math.min(x, this.word.size.x / 2 + 0.01), y, z] };
+    if (area) return pose(mix(...LIFTS[area].map((l) => this.grip(l)), stage.still ? 1 : (1 - Math.cos((this.rep += dt) * Math.PI / 0.85)) / 2));
     // Too heavy for him today
     const shake = how === WEAK && !stage.still ? 1 : 0;
-    return pose({ ...w, arm: hold, head: this.air > 0.15 ? -26 : w.head, tip: w.tip + shake * (Math.sin(s * 1.3) * 3 + Math.sin(s * 27) * 0.5), side: w.side + shake * (Math.sin(s * 1.3 + 0.6) * 3 + Math.sin(s * 23) * 0.35) });
+    return pose(this.grip({ ...w, head: this.air > 0.15 ? -26 : w.head, tip: w.tip + shake * (Math.sin(s * 1.3) * 3 + Math.sin(s * 27) * 0.5), side: w.side + shake * (Math.sin(s * 1.3 + 0.6) * 3 + Math.sin(s * 23) * 0.35) }));
   }
+  // His hands go where there is a letter to hold. A Y is narrow at the bottom, so in its corner they would hold nothing.
+  grip(w) {
+    if (w.beside) return w;
+    // The word leans a bit less than his chest, and from behind its letters are turned round
+    const { word } = this, turned = word.slab.rotation.y ? -1 : 1, wide = turned * this.wide(w), lean = Math.sin((w.tip * 0.8 - w.side * 0.2) * Math.PI / 180), [mid] = w.bar;
+    const put = (arm, side) => {
+      const [x, y, z] = arm.g, [at, up] = word.hold((x * side - mid) / wide), to = at * wide;
+      return { ...arm, g: [(mid + to) * side, y + up + to * lean, z] };
+    };
+    return w.R ? { ...w, R: { arm: put(w.R.arm, -1) } } : { ...w, arm: put(w.arm, 1), R: { arm: put(w.arm, -1) } };
+  }
+  // A bit narrower in a lift, or it leaves the page when he leans forward
+  wide(p) { return (p.wide ?? 1) * (this.area ? 0.92 : 1); }
   bend(p) {
     const k = Math.max(this.dip, -0.12), to = (a, b) => a + (b - a) * k;
     return { ...p, hip: p.hip.map((x, i) => to(x, GIVE.hip[i])), pitch: to(p.pitch, GIVE.pitch), head: to(p.head, GIVE.head), side: p.side + this.sway };
@@ -145,8 +156,7 @@ export class Carry {
   mark() { this.last = this.now; }
   // Puts the word on his hands. `old` is how much of his last pose is still there, 1 to 0.
   hang(p, old) {
-    // A bit narrower in a lift, or it leaves the page when he leans forward
-    const { word, stage } = this, { x, y } = word.size, wide = (p.wide ?? 1) * (this.area ? 0.92 : 1);
+    const { word, stage } = this, { x, y } = word.size, wide = this.wide(p);
     // Seen from behind, the letters turn round too. That happens edge-on, where nobody can see it.
     word.slab.rotation.y = Math.cos(stage.view.yaw * Math.PI / 180) < 0 ? Math.PI : 0;
     if (this.gone) return void (word.position.y = this.from + this.air);

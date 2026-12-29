@@ -33,10 +33,24 @@ void main() {
 // Every way to spread words over at most `most` lines
 const splits = (words, most) => [[words.join(" ")], ...(most < 2 ? [] : words.slice(1).flatMap((_, i) => splits(words.slice(i + 1), most - 1).map((rest) => [words.slice(0, i + 1).join(" "), ...rest])))];
 
+// Where a whole hand fits under the letters, as close to x as possible, and how high they start there.
+// low: how far above the lowest point the letters start, in even steps across the word. All in metres, x from the middle.
+export function hold(low, width, x) {
+  const step = width / low.length, palm = Math.round(0.04 / step);
+  let best = [x, 0], least = Infinity;
+  for (let i = palm; i < low.length - palm; i++) {
+    const over = low.slice(i - palm, i + palm + 1), y = Math.min(...over), at = (i + 0.5) * step - width / 2;
+    const cost = Math.abs(at - x) + y + 0.3 * over.filter((v) => v > y + 0.03).length / over.length;
+    if (cost < least) [least, best] = [cost, [at, y]];
+  }
+  return best;
+}
+
 export class Word extends THREE.Group {
   constructor() {
     super();
     this.canvas = document.createElement("canvas");
+    this.small = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     this.letters = new THREE.CanvasTexture(this.canvas);
     this.letters.anisotropy = 4;
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0));
@@ -82,5 +96,19 @@ export class Word extends THREE.Group {
     this.letters.dispose();
     this.letters.needsUpdate = true;
     this.size = { x, y };
+    // His hands need to know where the letters start. The last line is drawn again for that, very small, because reading a big picture is slow.
+    const s = this.small, last = list.at(-1), k = 100 / WIDE, tall = Math.ceil(last.high * k);
+    Object.assign(s.canvas, { width: 100, height: tall });
+    s.font = font(last.line, last.size * k);
+    s.fillText(last.line, last.left * k, last.up * k);
+    const { data } = s.getImageData(0, 0, 100, tall);
+    const ends = Array.from({ length: 100 }, (_, i) => { let r = tall - 1; while (r >= 0 && data[(r * 100 + i) * 4 + 3] < 128) r--; return r < 0 ? -Infinity : r; }), lowest = Math.max(...ends);
+    this.low = ends.map((r) => (lowest - r) * x / 100);
+    this.holds = new Map();
+  }
+
+  hold(x) {
+    if (!this.holds.has(x)) this.holds.set(x, hold(this.low, this.size.x, x));
+    return this.holds.get(x);
   }
 }
