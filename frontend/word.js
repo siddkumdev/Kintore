@@ -47,7 +47,7 @@ export class Word extends THREE.Group {
     this.size = { x: ROOM.w, y: ROOM.h };
   }
 
-  // Text gets the lines that make it biggest. A list is used as it is, one line each.
+  // Text gets the lines that make it biggest, unless that puts one giant word above a tiny line. A list is used as it is, one line each.
   write(text) {
     const key = [text].flat().join("\n").toUpperCase();
     if (key === this.key) return;
@@ -72,8 +72,9 @@ export class Word extends THREE.Group {
       const list = lines.map(row), high = Math.ceil(list.reduce((s, r) => s + r.high + GAP, -GAP)), x = Math.min(ROOM.w, ROOM.h * WIDE / high);
       return { list, high, x, y: x * high / WIDE };
     };
-    const ways = Array.isArray(text) ? [text] : splits(text.trim().split(/\s+/), 4);
-    const { list, high, x, y } = ways.map((lines) => measure(lines.map((l) => l.toUpperCase()))).reduce((a, b) => (b.x * b.y > a.x * a.y ? b : a));
+    const ways = (Array.isArray(text) ? [text] : splits(text.trim().split(/\s+/), 4)).map((lines) => measure(lines.map((l) => l.toUpperCase())));
+    const even = ways.filter(({ list }) => { const sizes = list.map((r) => r.size); return Math.max(...sizes) < 4 * Math.min(...sizes); });
+    const { list, high, x, y } = (even.length ? even : ways).reduce((a, b) => (b.x * b.y > a.x * a.y ? b : a));
     Object.assign(this.canvas, { width: WIDE, height: high });
     let top = 0;
     for (const r of list) { set(r.line, r.size); g.fillText(r.line, r.left, top + r.up); top += r.high + GAP; }
